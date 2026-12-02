@@ -6663,12 +6663,12 @@ currentSection = 'hwSet';
 }
 
 // ─────────────────────────────────────────────────────────────────
-// Section: statsSummary (v48.95p, ชี้ preview ชั่วคราว) — การ์ด "สรุปรวม" ใต้ไทล์หน้าผลการฝึกซ้อม:
+// Section: statsSummary (v48.95p → production v48.76, ชี้ index.html) — การ์ด "สรุปรวม" ใต้ไทล์หน้าผลการฝึกซ้อม:
 // ชุดที่ทำ (ครั้ง + ชุดไม่ซ้ำ) / ข้อที่ทำ + ถูก-ผิด-แม่นยำ / เวลาทำรวม — ตามช่วงเวลา + นักเรียนที่เลือก; ไม่นับข้อฟรี/ข้อรอตรวจ/ข้อที่ถูกข้าม/แก้จุดอ่อน
 // ─────────────────────────────────────────────────────────────────
 currentSection = 'statsSummary';
 {
-  const ST_FILE = 'index_preview.html';
+  const ST_FILE = 'index.html';
   const DAY = 86400000, now = Date.now();
   const iso = (d, h = 0) => new Date(now - d * DAY + h * 3600000).toISOString();
   const P = (qid, no, chosen, ok, extra = {}) => ({ qid, no, chosen, isCorrect: ok, correct: 'A', ...extra });
