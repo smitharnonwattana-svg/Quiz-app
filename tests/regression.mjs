@@ -6662,6 +6662,105 @@ currentSection = 'hwSet';
   check('hwSet: ไม่มี error ในหน้า', errs.length === 0, JSON.stringify(errs));
 }
 
+// ─────────────────────────────────────────────────────────────────
+// Section: statsSummary (v48.95p, ชี้ preview ชั่วคราว) — การ์ด "สรุปรวม" ใต้ไทล์หน้าผลการฝึกซ้อม:
+// ชุดที่ทำ (ครั้ง + ชุดไม่ซ้ำ) / ข้อที่ทำ + ถูก-ผิด-แม่นยำ / เวลาทำรวม — ตามช่วงเวลา + นักเรียนที่เลือก; ไม่นับข้อฟรี/ข้อรอตรวจ/ข้อที่ถูกข้าม/แก้จุดอ่อน
+// ─────────────────────────────────────────────────────────────────
+currentSection = 'statsSummary';
+{
+  const ST_FILE = 'index_preview.html';
+  const DAY = 86400000, now = Date.now();
+  const iso = (d, h = 0) => new Date(now - d * DAY + h * 3600000).toISOString();
+  const P = (qid, no, chosen, ok, extra = {}) => ({ qid, no, chosen, isCorrect: ok, correct: 'A', ...extra });
+  const A = (id, examId, ago, usedSeconds, perQuestion, extra = {}) => ({ id, examId, examTitle: 'ชุด ' + examId, examSubject: 'คณิตศาสตร์', takerName: 'นนท์', startedAt: iso(ago), submittedAt: iso(ago), usedSeconds, score: 0, total: 0, perQuestion, practiceMode: true, ...extra });
+  const mk = (extraAtt = []) => baseCache({
+    exams: ['x1', 'x2', 'x3', 'x4', 'x5', 'x6'].map(id => mkExam(id, 'ชุด ' + id, 'คณิตศาสตร์', { questionCount: 6 })),
+    attempts: [
+      // A1: ถูก 2, ผิด 1, ไม่ตอบ 1, ข้อฟรี 1 (ไม่นับ)
+      A('a1', 'x1', 2, 600, [P('q1', 1, 'A', true), P('q2', 2, 'B', true), P('q3', 3, 'C', false), P('q4', 4, null, false), P('q5', 5, null, true, { isFree: true })]),
+      // A2: ชุดเดิมทำซ้ำ — ถูก 1 ผิด 1
+      A('a2', 'x1', 5, 300, [P('q1', 1, 'A', true), P('q2', 2, 'B', false)]),
+      // A3: โหมดยาก — ถูก 1, "ไม่มีคำตอบ" ผิด 1 (นับว่าตอบแล้ว), รอตรวจ 1 (ไม่นับ), ครูตรวจเองให้ถูก 1 (นับ)
+      A('a3', 'x2', 10, 1200, [P('q1', 1, '12', true), P('q2', 2, 'NONE', false), P('q3', 3, '7', false, { pending: true }), P('q4', 4, '8', true, { pending: true, manual: 'ok' })], { hardMode: true }),
+      // A4: คนละครึ่ง 1 คู่ (รวมเป็น 1 ครั้ง) — ข้อที่ข้ามในครึ่งแรก counted:false ไม่ถูกนับซ้ำ → ถูก 2 ผิด 2
+      A('a4a', 'x3', 20, 400, [P('q1', 1, 'A', true, { counted: true }), P('q2', 2, 'B', false, { counted: true }), P('q3', 3, null, false, { counted: false }), P('q4', 4, null, false, { counted: false })], { halfMode: true, halfPart: 1, practiceMode: false }),
+      A('a4b', 'x3', 20 - 1 / 24, 300, [P('q3', 3, 'C', true), P('q4', 4, 'D', false)], { halfMode: true, halfPart: 2, parentAttemptId: 'a4a', practiceMode: false }),
+      // A5: ฝึกตั้งเป้าที่ค้าง — ทำแล้ว 2 ข้อ (ถูก 1 ผิด 1) อีก 4 ข้อยังไม่ทำ (ไม่นับ)
+      A('a5', 'x4', 40, 500, [P('q1', 1, 'A', true), P('q2', 2, 'B', false), ...[3, 4, 5, 6].map(n => P('q' + n, n, null, false, { counted: false }))], { practiceSet: true }),
+      // A6: แก้จุดอ่อน — ไม่รวมในการ์ด
+      A('a6', 'x1', 1, 900, [1, 2, 3, 4, 5].map(n => P('q' + n, n, 'A', true)), { mode: 'weakness_practice' }),
+      // A7: ผลเก่าไม่มี perQuestion — นับ 1 ครั้ง 0 ข้อ ไม่ error
+      { id: 'a7', examId: 'x5', examTitle: 'ชุด x5', examSubject: 'คณิตศาสตร์', takerName: 'นนท์', startedAt: iso(3), submittedAt: iso(3), usedSeconds: 100, score: 3, total: 5 },
+      ...extraAtt,
+    ],
+  });
+  const read = (page) => page.evaluate(() => {
+    const el = document.querySelector('#statsDuo .sd-sum');
+    if (!el) return null;
+    return { cells: [...el.querySelectorAll('.sd-sumc')].map(c => c.textContent.replace(/\s+/g, ' ').trim()), head: el.querySelector('.sd-ct').textContent.replace(/\s+/g, ' ').trim(), tiles: document.querySelectorAll('#statsDuo .sd-tile').length,
+      order: [...document.querySelector('#statsDuo').children].map(c => c.classList.contains('sd-sum') ? 'sd-sum' : (c.className.split(' ').find(k => /^sd-(tiles|card|rh|recent)$/.test(k)) || '')) };
+  });
+  const errs = [];
+
+  // 1) ทั้งหมด (นักเรียนดูของตัวเอง)
+  const { ctx, page } = await newSeededPage({ file: ST_FILE, cache: mk(), role: 'student', name: 'นนท์' });
+  page.on('pageerror', e => errs.push(e.message));
+  await page.evaluate(() => navigate('stats')); await page.waitForTimeout(500);
+  let r = await read(page);
+  check('statsSummary: ทั้งหมด — ชุดที่ทำ 6 ครั้ง · 5 ชุดไม่ซ้ำ (คนละครึ่งรวม 1 ครั้ง, ทำชุดเดิมซ้ำนับหลายครั้ง, ไม่รวมแก้จุดอ่อน)', r && r.cells[0].includes('6 ครั้ง') && r.cells[0].includes('5 ชุดไม่ซ้ำ'), JSON.stringify(r && r.cells));
+  check('statsSummary: ทั้งหมด — ข้อที่ทำ 14 ข้อ · ข้ามไม่ตอบ 1 (ไม่นับข้อฟรี, ข้อรอตรวจ, ข้อที่ถูกข้าม/ยังไม่ทำ)', r && r.cells[1].includes('14 ข้อ') && r.cells[1].includes('ข้ามไม่ตอบ 1'), JSON.stringify(r && r.cells[1]));
+  check('statsSummary: ทั้งหมด — 8 ถูก · 6 ผิด แม่นยำ 57% ("ไม่มีคำตอบ" โหมดยากนับว่าตอบ, ครูตรวจเองให้ถูกนับ)', r && r.cells[2].includes('8 ถูก') && r.cells[2].includes('6 ผิด') && r.cells[2].includes('57%'), JSON.stringify(r && r.cells[2]));
+  check('statsSummary: ทั้งหมด — เวลาทำรวม 56 น. (3,400 วินาที; คนละครึ่งรวมสองครึ่ง)', r && r.cells[3].includes('56') && r.cells[3].includes('น.') && !r.cells[3].includes('ชม.'), JSON.stringify(r && r.cells[3]));
+  check('statsSummary: การ์ดอยู่ระหว่างไทล์กับตารางวิชา, ไทล์เดิมยังมี 4 อัน, หัวการ์ดบอกช่วงเวลา (นักเรียนไม่มีคำว่ารวมนักเรียนทุกคน)', r && r.tiles === 4 && r.order.indexOf('sd-tiles') < r.order.indexOf('sd-sum') && r.order.indexOf('sd-sum') < r.order.indexOf('sd-card', r.order.indexOf('sd-sum') + 1) && r.head.includes('ทั้งหมด') && !r.head.includes('รวมนักเรียนทุกคน'), JSON.stringify(r && { t: r.tiles, o: r.order, h: r.head }));
+
+  // 2) ช่วงเวลา 7 / 30 วัน
+  await page.evaluate(() => window.statsSetTime('week')); await page.waitForTimeout(300);
+  r = await read(page);
+  check('statsSummary: 7 วัน — 3 ครั้ง · 2 ชุดไม่ซ้ำ · 5 ข้อ (3 ถูก · 2 ผิด · ข้ามไม่ตอบ 1) แม่นยำ 60% · 16 น.', r && r.cells[0].includes('3 ครั้ง') && r.cells[0].includes('2 ชุดไม่ซ้ำ') && r.cells[1].includes('5 ข้อ') && r.cells[2].includes('3 ถูก') && r.cells[2].includes('2 ผิด') && r.cells[2].includes('60%') && r.cells[3].includes('16') && r.head.includes('7 วันล่าสุด'), JSON.stringify(r));
+  await page.evaluate(() => window.statsSetTime('month')); await page.waitForTimeout(300);
+  r = await read(page);
+  check('statsSummary: 30 วัน — 5 ครั้ง · 4 ชุดไม่ซ้ำ · 12 ข้อ (7 ถูก · 5 ผิด) แม่นยำ 58% · 48 น.', r && r.cells[0].includes('5 ครั้ง') && r.cells[0].includes('4 ชุดไม่ซ้ำ') && r.cells[1].includes('12 ข้อ') && r.cells[2].includes('7 ถูก') && r.cells[2].includes('5 ผิด') && r.cells[2].includes('58%') && r.cells[3].includes('48'), JSON.stringify(r));
+  await page.evaluate(() => window.statsSetTime('all'));
+
+  // 3) เวลาเกิน 1 ชม. แสดง "ชม." + ไม่มี NaN/undefined
+  await page.evaluate(() => { const s = Store.load(); s.attempts.find(a => a.id === 'a3').usedSeconds = 1200 + 3600 * 2; Store.save(s); navigate('stats'); }); await page.waitForTimeout(400);
+  r = await read(page);
+  const bad = await page.evaluate(() => /NaN|undefined|Infinity/.test(document.getElementById('statsDuo').textContent));
+  check('statsSummary: เวลารวมเกิน 1 ชม. → "2 ชม. 56 น." และไม่มี NaN/undefined ในส่วนบนของหน้า', r && /2\s*ชม\.\s*56\s*น\./.test(r.cells[3]) && !bad, JSON.stringify(r && r.cells[3]));
+  await ctx.close();
+
+  // 4) ครู: ทั้งหมด (มีนักเรียน 2 คน) → รวมทุกคน; เลือกนักเรียนคนเดียว → ตัวเลขตาม
+  const other = A('b1', 'x6', 1, 120, [P('q1', 1, 'A', true), P('q2', 2, 'B', true)], { takerName: 'น้อง' });
+  const t = await newSeededPage({ file: ST_FILE, cache: mk([other]), role: 'teacher', name: 'Admin' });
+  t.page.on('pageerror', e => errs.push(e.message));
+  await t.page.evaluate(() => navigate('stats')); await t.page.waitForTimeout(500);
+  r = await read(t.page);
+  check('statsSummary: ครูดูทุกคน — 7 ครั้ง · 6 ชุดไม่ซ้ำ · 16 ข้อ (10 ถูก · 6 ผิด) และหัวการ์ดมี "รวมนักเรียนทุกคน"', r && r.cells[0].includes('7 ครั้ง') && r.cells[0].includes('6 ชุดไม่ซ้ำ') && r.cells[1].includes('16 ข้อ') && r.cells[2].includes('10 ถูก') && r.cells[2].includes('6 ผิด') && r.head.includes('รวมนักเรียนทุกคน'), JSON.stringify(r));
+  await t.page.evaluate(() => { const e = document.getElementById('statsFilterStudent'); e.value = 'น้อง'; e.dispatchEvent(new Event('change')); }); await t.page.waitForTimeout(300);
+  r = await read(t.page);
+  check('statsSummary: ครูเลือก "น้อง" — 1 ครั้ง · 1 ชุดไม่ซ้ำ · 2 ข้อ (2 ถูก · 0 ผิด) แม่นยำ 100% · 2 น. และไม่มีคำว่ารวมนักเรียนทุกคน', r && r.cells[0].includes('1 ครั้ง') && r.cells[0].includes('1 ชุดไม่ซ้ำ') && r.cells[1].includes('2 ข้อ') && r.cells[2].includes('2 ถูก') && r.cells[2].includes('0 ผิด') && r.cells[2].includes('100%') && r.cells[3].includes('2') && !r.head.includes('รวมนักเรียนทุกคน'), JSON.stringify(r));
+  await t.ctx.close();
+
+  // 5) ไม่มีผลสอบ → ไม่มีการ์ด (empty-state เดิม)
+  const e = await newSeededPage({ file: ST_FILE, cache: baseCache(), role: 'student', name: 'นนท์' });
+  e.page.on('pageerror', er => errs.push(er.message));
+  await e.page.evaluate(() => navigate('stats')); await e.page.waitForTimeout(400);
+  const emp = await e.page.evaluate(() => ({ sum: !!document.querySelector('#statsDuo .sd-sum'), empty: !!document.querySelector('#statsDuo .sd-empty') }));
+  check('statsSummary: ไม่มีผลสอบ → ไม่มีการ์ดสรุปรวม (ใช้ empty-state เดิม)', !emp.sum && emp.empty, JSON.stringify(emp));
+  await e.ctx.close();
+
+  // 6) มือถือ 390 / 320: ไม่ล้นแนวนอน
+  for (const w of [390, 320]) {
+    const m = await newSeededPage({ file: ST_FILE, cache: mk(), role: 'student', name: 'นนท์', viewport: { width: w, height: 800 } });
+    m.page.on('pageerror', er => errs.push(er.message));
+    await m.page.evaluate(() => navigate('stats')); await m.page.waitForTimeout(500);
+    const g = await m.page.evaluate(() => { const c = document.querySelector('#statsDuo .sd-sum').getBoundingClientRect(); return { l: Math.round(c.left), r: Math.round(c.right), sw: document.documentElement.scrollWidth, over: [...document.querySelectorAll('#statsDuo .sd-sumc')].filter(x => x.scrollWidth > x.clientWidth + 1).length }; });
+    check(`statsSummary: มือถือ ${w} — การ์ดอยู่ในจอ ไม่ล้นแนวนอน ไม่มีช่องที่ข้อความล้น`, g.l >= 0 && g.r <= w && g.sw <= w && g.over === 0, JSON.stringify(g));
+    await m.ctx.close();
+  }
+  check('statsSummary: ไม่มี error ในหน้า', errs.length === 0, JSON.stringify(errs));
+}
+
 await browser.close();
 const fails = results.filter(r => !r.pass);
 console.log('\n══════════════════════════════════════');

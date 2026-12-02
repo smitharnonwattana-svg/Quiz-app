@@ -31,7 +31,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <!-- APP_VERSION: v48.94p -->
+  <!-- APP_VERSION: v48.95p -->
   <style>
     :root{--border:#e5e7eb;--muted:#6b7280;--bg:#f9fafb;--black:#111827;--ok:#16a34a;--warn:#f59e0b;}
     *{box-sizing:border-box;}
@@ -450,6 +450,12 @@
     #page-stats .sd-ct{display:flex;justify-content:space-between;align-items:baseline;gap:6px 12px;flex-wrap:wrap;margin-bottom:12px;}
     #page-stats .sd-ct h3{margin:0;font-size:18px;font-weight:800;color:#4B4B4B;}
     #page-stats .sd-muted{font-size:13px;color:#777;}
+    /* v48.95p: การ์ด "สรุปรวม" (ชุดที่ทำ / ข้อที่ทำ ถูก-ผิด / เวลารวม) */
+    #page-stats .sd-sumgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;}
+    #page-stats .sd-sumc{background:#F7F7F7;border-radius:12px;padding:12px 14px;min-width:0;}
+    #page-stats .sd-sumv{font-size:22px;font-weight:800;color:#4B4B4B;line-height:1.3;overflow-wrap:anywhere;}
+    #page-stats .sd-sumv small{font-size:13px;font-weight:700;color:#777;}
+    #page-stats .sd-suml{font-size:12px;font-weight:600;color:#777;margin-top:2px;overflow-wrap:anywhere;}
     #page-stats .sd-ghead,#page-stats .sd-row{display:grid;grid-template-columns:46px 190px minmax(0,1fr);column-gap:14px;align-items:center;}
     #page-stats .sd-row{margin-top:12px;}
     #page-stats .sd-ghl{grid-column:1 / 3;font-size:12px;font-weight:700;color:#AFAFAF;}
@@ -483,7 +489,7 @@
     #page-stats .sd-empty{text-align:center;padding:28px;}
     #page-stats .sd-empty-t{font-size:17px;font-weight:800;color:#4B4B4B;margin-bottom:4px;}
     @media (max-width:900px){
-      #page-stats .sd-tiles{grid-template-columns:repeat(2,minmax(0,1fr));}
+      #page-stats .sd-tiles,#page-stats .sd-sumgrid{grid-template-columns:repeat(2,minmax(0,1fr));}
       #page-stats .sd-ghead,#page-stats .sd-row{grid-template-columns:40px 140px minmax(0,1fr);column-gap:10px;}
       #page-stats .sd-sq{width:40px;height:40px;font-size:17px;}
       #page-stats .sd-cells{gap:6px;}
@@ -495,6 +501,9 @@
       #page-stats .sd-tile{padding:12px;gap:10px;}
       #page-stats .sd-ic{width:34px;height:34px;font-size:15px;}
       #page-stats .sd-tv{font-size:19px;}
+      #page-stats .sd-sumgrid{gap:10px;}
+      #page-stats .sd-sumc{padding:10px 12px;}
+      #page-stats .sd-sumv{font-size:18px;}
       #page-stats .sd-card{padding:14px;}
       /* มือถือ: ชื่อวิชาอยู่บรรทัดบน ช่องคะแนน 4 ครั้งล่าสุดเต็มความกว้างบรรทัดล่าง (วางข้างกันแล้วช่องแคบจนวันที่ล้น) */
       #page-stats .sd-row{grid-template-columns:34px minmax(0,1fr);row-gap:8px;margin-top:16px;}
@@ -1639,7 +1648,7 @@
           <button class="iPadBtn iPadBtnGhost" onclick="numpadBack()">⌫</button>
         </div>
       </div>
-      <div style="text-align:right;margin-top:10px;font-size:11px;color:#6E6E73;opacity:0.5;">v48.94p</div>
+      <div style="text-align:right;margin-top:10px;font-size:11px;color:#6E6E73;opacity:0.5;">v48.95p</div>
     </div>
   </div>
 </div>
@@ -10053,6 +10062,25 @@ function initStats(){
     ];
     const tilesHtml=`<div class="sd-tiles">${tiles.map(([c,ic,v,l])=>`<div class="sd-tile"><span class="sd-ic" style="background:${c}" aria-hidden="true">${ic}</span><div class="sd-tx"><div class="sd-tv">${v}</div><div class="sd-tl">${l}</div></div></div>`).join('')}</div>`;
 
+    // ── v48.95p: การ์ด "สรุปรวม" — นับจาก list เดียวกับไทล์ (ตามช่วงเวลา/นักเรียนที่เลือก; คนละครึ่ง/ฝึกตั้งเป้าที่รวมแล้ว = 1 ครั้ง; ไม่รวมแก้จุดอ่อน)
+    // นับเฉพาะข้อที่นับในผล (counted!==false) ไม่นับข้อฟรี/ข้อโหมดยากที่รอตรวจ; ตอบแล้ว = มี chosen (รวม "ไม่มีคำตอบ" ของโหมดยาก)
+    const _sm={sets:list.length,uniq:new Set(list.map(a=>a.examId)).size,done:0,ok:0,bad:0,none:0};
+    list.forEach(a=>{ (Array.isArray(a.perQuestion)?a.perQuestion:[]).forEach(p=>{
+      if(!p||p.counted===false||p.isFree||(p.pending&&!p.manual)) return;
+      if(p.chosen==null||String(p.chosen).trim()===''){ _sm.none++; return; }
+      _sm.done++; if(p.isCorrect) _sm.ok++; else _sm.bad++;
+    }); });
+    const _acc=_sm.done?Math.round(_sm.ok/_sm.done*100)+'%':'—';
+    const sumHtml=`<div class="sd-card sd-sum">
+      <div class="sd-ct"><h3>สรุปรวม</h3><span class="sd-muted">${period}${multiStudent?' · รวมนักเรียนทุกคน':''}</span></div>
+      <div class="sd-sumgrid">
+        <div class="sd-sumc"><div class="sd-sumv">${_sm.sets} <small>ครั้ง</small></div><div class="sd-suml">ชุดที่ทำ · ${_sm.uniq} ชุดไม่ซ้ำ</div></div>
+        <div class="sd-sumc"><div class="sd-sumv">${_sm.done} <small>ข้อ</small></div><div class="sd-suml">ข้อที่ตอบแล้ว${_sm.none?` · ข้ามไม่ตอบ ${_sm.none}`:''}</div></div>
+        <div class="sd-sumc"><div class="sd-sumv"><span class="sd-hit">${_sm.ok} ถูก</span> · <span class="sd-lot">${_sm.bad} ผิด</span></div><div class="sd-suml">แม่นยำ ${_acc} (เฉพาะข้อที่ตอบ)</div></div>
+        <div class="sd-sumc"><div class="sd-sumv">${th>0?th+' <small>ชม.</small> ':''}${tm} <small>น.</small></div><div class="sd-suml">เวลาทำรวม</div></div>
+      </div>
+    </div>`;
+
     // ── ตารางคะแนนรายวิชา ──
     const bySubj={};
     list.forEach(a=>{const sj=subjOf(a);(bySubj[sj]=bySubj[sj]||[]).push(a);});
@@ -10104,7 +10132,7 @@ function initStats(){
       return `<button type="button" class="sd-rc" data-sdreview="${esc(a.id)}"><div class="sd-rd">${fmtD(a)} · ${mode}</div><div class="sd-rt">${esc(title)}</div><div class="sd-rs"><b class="sd-${band(p)}t">${fp(a.score||0)}</b><span>/${fp(a.total||0)}</span></div></button>`;
     }).join('')}</div>`;
 
-    el.innerHTML=tilesHtml+gridHtml+recentHtml;
+    el.innerHTML=tilesHtml+sumHtml+gridHtml+recentHtml;
     el.querySelectorAll('[data-sdreview]').forEach(b=>b.addEventListener('click',()=>navigate('review',{attemptId:b.getAttribute('data-sdreview')})));
   }
 
@@ -18397,7 +18425,7 @@ function initEntranceCompare(params) {
 </style>
 <script>
 (function(){
-  const CURRENT_VERSION = 'v48.94p';
+  const CURRENT_VERSION = 'v48.95p';
   const CHECK_INTERVAL = 5 * 60 * 1000; // check every 5 minutes
   let _prompted = false;
 
