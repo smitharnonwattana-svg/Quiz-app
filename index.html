@@ -31,7 +31,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <!-- APP_VERSION: v48.76 -->
+  <!-- APP_VERSION: v48.77 -->
   <style>
     :root{--border:#e5e7eb;--muted:#6b7280;--bg:#f9fafb;--black:#111827;--ok:#16a34a;--warn:#f59e0b;}
     *{box-sizing:border-box;}
@@ -1618,7 +1618,7 @@
           <button class="iPadBtn iPadBtnGhost" onclick="numpadBack()">⌫</button>
         </div>
       </div>
-      <div style="text-align:right;margin-top:10px;font-size:11px;color:#6E6E73;opacity:0.5;">v48.76</div>
+      <div style="text-align:right;margin-top:10px;font-size:11px;color:#6E6E73;opacity:0.5;">v48.77</div>
     </div>
   </div>
 </div>
@@ -10024,11 +10024,17 @@ function initStats(){
     // ── v48.76: การ์ด "สรุปรวม" — นับจาก list เดียวกับไทล์ (ตามช่วงเวลา/นักเรียนที่เลือก; คนละครึ่ง/ฝึกตั้งเป้าที่รวมแล้ว = 1 ครั้ง; ไม่รวมแก้จุดอ่อน)
     // นับเฉพาะข้อที่นับในผล (counted!==false) ไม่นับข้อฟรี/ข้อโหมดยากที่รอตรวจ; ตอบแล้ว = มี chosen (รวม "ไม่มีคำตอบ" ของโหมดยาก)
     const _sm={sets:list.length,uniq:new Set(list.map(a=>a.examId)).size,done:0,ok:0,bad:0,none:0};
-    list.forEach(a=>{ (Array.isArray(a.perQuestion)?a.perQuestion:[]).forEach(p=>{
-      if(!p||p.counted===false||p.isFree||(p.pending&&!p.manual)) return;
-      if(p.chosen==null||String(p.chosen).trim()===''){ _sm.none++; return; }
-      _sm.done++; if(p.isCorrect) _sm.ok++; else _sm.bad++;
-    }); });
+    list.forEach(a=>{
+      // v48.77: ผลที่นำเข้าจาก Excel เก็บคำตอบเป็น p.answered (ไม่มี chosen/qid), ผลเก่าบางอัน (ก่อนมี chosen) เก็บแค่ใน a.answers —
+      // หาคำตอบจาก chosen → answered → a.answers[qid]; ถ้าไม่มีข้อมูลคำตอบเลย = ไม่รู้ ถือว่าตอบแล้ว (ตัดสินถูก/ผิดจาก isCorrect) แทนที่จะนับเป็น "ไม่ตอบ"
+      const _amap=(a.answers&&typeof a.answers==='object'&&Object.keys(a.answers).length)?a.answers:null;
+      (Array.isArray(a.perQuestion)?a.perQuestion:[]).forEach(p=>{
+        if(!p||p.counted===false||p.isFree||(p.pending&&!p.manual)) return;
+        const v=p.chosen!==undefined?p.chosen:(p.answered!==undefined?p.answered:((_amap&&p.qid)?(_amap[p.qid]??null):undefined));
+        if(v!==undefined&&(v==null||String(v).trim()==='')){ _sm.none++; return; }
+        _sm.done++; if(p.isCorrect) _sm.ok++; else _sm.bad++;
+      });
+    });
     const _acc=_sm.done?Math.round(_sm.ok/_sm.done*100)+'%':'—';
     const sumHtml=`<div class="sd-card sd-sum">
       <div class="sd-ct"><h3>สรุปรวม</h3><span class="sd-muted">${period}${multiStudent?' · รวมนักเรียนทุกคน':''}</span></div>
@@ -18425,7 +18431,7 @@ function initEntranceCompare(params) {
 </style>
 <script>
 (function(){
-  const CURRENT_VERSION = 'v48.76';
+  const CURRENT_VERSION = 'v48.77';
   const CHECK_INTERVAL = 5 * 60 * 1000; // check every 5 minutes
   let _prompted = false;
   // v48.44: PWA ติดตั้งจากไอคอนโฮมสกรีน (manifest start_url ตายตัว "/Quiz-app/") —
