@@ -6663,12 +6663,12 @@ currentSection = 'hwSet';
 }
 
 // ─────────────────────────────────────────────────────────────────
-// Section: statsSummary (v48.95p → production v48.76, ชี้ index.html) — การ์ด "สรุปรวม" ใต้ไทล์หน้าผลการฝึกซ้อม:
+// Section: statsSummary (v48.95p → production v48.76; v48.96p ชี้ preview ชั่วคราว) — การ์ด "สรุปรวม" ใต้ไทล์หน้าผลการฝึกซ้อม:
 // ชุดที่ทำ (ครั้ง + ชุดไม่ซ้ำ) / ข้อที่ทำ + ถูก-ผิด-แม่นยำ / เวลาทำรวม — ตามช่วงเวลา + นักเรียนที่เลือก; ไม่นับข้อฟรี/ข้อรอตรวจ/ข้อที่ถูกข้าม/แก้จุดอ่อน
 // ─────────────────────────────────────────────────────────────────
 currentSection = 'statsSummary';
 {
-  const ST_FILE = 'index.html';
+  const ST_FILE = 'index_preview.html';
   const DAY = 86400000, now = Date.now();
   const iso = (d, h = 0) => new Date(now - d * DAY + h * 3600000).toISOString();
   const P = (qid, no, chosen, ok, extra = {}) => ({ qid, no, chosen, isCorrect: ok, correct: 'A', ...extra });
@@ -6757,6 +6757,22 @@ currentSection = 'statsSummary';
     const g = await m.page.evaluate(() => { const c = document.querySelector('#statsDuo .sd-sum').getBoundingClientRect(); return { l: Math.round(c.left), r: Math.round(c.right), sw: document.documentElement.scrollWidth, over: [...document.querySelectorAll('#statsDuo .sd-sumc')].filter(x => x.scrollWidth > x.clientWidth + 1).length }; });
     check(`statsSummary: มือถือ ${w} — การ์ดอยู่ในจอ ไม่ล้นแนวนอน ไม่มีช่องที่ข้อความล้น`, g.l >= 0 && g.r <= w && g.sw <= w && g.over === 0, JSON.stringify(g));
     await m.ctx.close();
+  }
+
+  // 7) v48.96p: ผลที่หาคำตอบจาก chosen ไม่ได้ — นำเข้า Excel (answered, ไม่มี qid), ผลเก่า (คำตอบอยู่ใน a.answers), ไม่มีข้อมูลคำตอบเลย
+  {
+    const sh = async (att) => {
+      const x = await newSeededPage({ file: ST_FILE, cache: baseCache({ exams: [mkExam('x1', 'ชุด x1', 'คณิตศาสตร์', { questionCount: 4 })], attempts: [att] }), role: 'student', name: 'นนท์' });
+      x.page.on('pageerror', er => errs.push(er.message));
+      await x.page.evaluate(() => navigate('stats')); await x.page.waitForTimeout(400);
+      const c = await read(x.page); await x.ctx.close(); return c && c.cells;
+    };
+    const imp = await sh(A('imp', 'x1', 1, 600, [{ no: 1, isCorrect: true, correct: 'A', answered: 'A' }, { no: 2, isCorrect: true, correct: 'B', answered: 'B' }, { no: 3, isCorrect: false, correct: 'C', answered: 'A' }, { no: 4, isCorrect: false, correct: 'D', answered: '' }]));
+    check('statsSummary: ผลนำเข้าจาก Excel (คำตอบอยู่ใน answered ไม่มี chosen) — 3 ข้อที่ตอบ (2 ถูก · 1 ผิด) ข้ามไม่ตอบ 1 (เดิมนับเป็นไม่ตอบทั้ง 4)', imp && imp[1].includes('3 ข้อ') && imp[1].includes('ข้ามไม่ตอบ 1') && imp[2].includes('2 ถูก') && imp[2].includes('1 ผิด'), JSON.stringify(imp));
+    const old = await sh(A('old', 'x1', 1, 600, [P('q1', 1, undefined, true), P('q2', 2, undefined, false), P('q3', 3, undefined, false)].map(p => { delete p.chosen; return p; }), { answers: { q1: 'A', q2: 'B' } }));
+    check('statsSummary: ผลเก่าที่เก็บคำตอบใน answers (perQuestion ไม่มี chosen) — 2 ข้อที่ตอบ (1 ถูก · 1 ผิด) ข้ามไม่ตอบ 1', old && old[1].includes('2 ข้อ') && old[1].includes('ข้ามไม่ตอบ 1') && old[2].includes('1 ถูก') && old[2].includes('1 ผิด'), JSON.stringify(old));
+    const bare = await sh(A('bare', 'x1', 1, 600, [{ no: 1, isCorrect: true }, { no: 2, isCorrect: false }]));
+    check('statsSummary: ผลที่ไม่มีข้อมูลคำตอบเลย — ถือว่าตอบแล้วตัดสินจาก isCorrect (2 ข้อ · 1 ถูก · 1 ผิด) ไม่ขึ้น "ข้ามไม่ตอบ"', bare && bare[1].includes('2 ข้อ') && !bare[1].includes('ข้ามไม่ตอบ') && bare[2].includes('1 ถูก') && bare[2].includes('1 ผิด'), JSON.stringify(bare));
   }
   check('statsSummary: ไม่มี error ในหน้า', errs.length === 0, JSON.stringify(errs));
 }
