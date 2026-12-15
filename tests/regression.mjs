@@ -5297,7 +5297,7 @@ currentSection = 'shareExam';
 // ─────────────────────────────────────────────────────────────────
 currentSection = 'liveView';
 {
-  const LV_FILE = 'index_preview.html';
+  const LV_FILE = 'index.html';
   const NSL = '127_0_0_1_';
   const FAKE = new URL('./fake-firestore.js', import.meta.url).pathname;
   const mq = (id, no, correct, extra = {}) => ({ id, no, number: no, page: 1, correct, choices: { A: 'a', B: 'b', C: 'c', D: 'd' }, ...extra });
@@ -6779,12 +6779,12 @@ currentSection = 'statsSummary';
 }
 
 // ─────────────────────────────────────────────────────────────────
-// Section: liveQA (v48.97p, ชี้ preview ชั่วคราว) — หน้าดูสดฝั่งพ่อ/ครู:
+// Section: liveQA (v48.97p → production v48.78, ชี้ index.html) — หน้าดูสดฝั่งพ่อ/ครู:
 // (1) ข้อที่ลูกตอบผิด → เห็นตัวเลือกที่เลือก (badPick) + เฉลย (2) ลูกกดออกก่อนส่ง → การ์ดค้างสถานะ exited (เวลาหยุดนิ่ง) (3) แผง "โจทย์/เฉลย" เต็มจอตามข้อที่ลูกอยู่
 // ─────────────────────────────────────────────────────────────────
 currentSection = 'liveQA';
 {
-  const QA_FILE = 'index_preview.html';
+  const QA_FILE = 'index.html';
   const NSL = '127_0_0_1_';
   const FAKE = new URL('./fake-firestore.js', import.meta.url).pathname;
   const qq = (id, no, correct, extra = {}) => ({ id, no, number: no, page: 1, correct, choices: { A: 'a', B: 'b', C: 'c', D: 'd' }, ...extra });

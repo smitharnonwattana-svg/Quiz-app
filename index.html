@@ -31,7 +31,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <!-- APP_VERSION: v48.77 -->
+  <!-- APP_VERSION: v48.78 -->
   <style>
     :root{--border:#e5e7eb;--muted:#6b7280;--bg:#f9fafb;--black:#111827;--ok:#16a34a;--warn:#f59e0b;}
     *{box-sizing:border-box;}
@@ -1461,6 +1461,32 @@
     .lvPc .h b{font-size:14px;}
     .lvLegend{display:flex;gap:12px;font-size:11.5px;color:var(--muted);flex-wrap:wrap;}
     .lvLegend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px;border:2px solid #e5e7eb;}
+    /* v48.78: ดูสด — "ข้อที่ผิด ลูกเลือกอะไร" ในการ์ด + แผงโจทย์/เฉลยเต็มจอ */
+    .lvQa{padding:3px 10px;font-size:12.5px;}
+    .lvPicks{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;margin-top:6px;padding-top:5px;border-top:1px dashed #e5e7eb;font-size:13.5px;color:#374151;}
+    .lvPicks .h{font-size:12px;font-weight:800;color:#6b7280;}
+    .lvPick .x{color:#dc2626;font-size:15px;}
+    .lvPick .k{color:#16a34a;font-size:15px;}
+    .lvQP{position:fixed;inset:0;z-index:9500;background:#fff;display:flex;flex-direction:column;}
+    .lvQPhd{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid #e5e7eb;}
+    .lvQPhd .t{flex:1;min-width:180px;}
+    .lvQPhd .t b{display:block;font-size:16px;}
+    .lvQPhd .t small{color:#6b7280;font-size:12.5px;overflow-wrap:anywhere;}
+    .lvQPfollow{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:700;cursor:pointer;}
+    .lvQPbody{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);}
+    .lvQPpdf{position:relative;min-height:0;background:#525659;}
+    .lvQPpdf .abs{position:absolute;inset:0;}
+    .lvQPmsg{padding:40px 20px;text-align:center;color:#e5e7eb;font-size:14px;display:grid;gap:12px;justify-items:center;}
+    .lvQPside{overflow:auto;padding:14px 16px 24px;display:grid;gap:12px;align-content:start;min-width:0;}
+    .lvQPq .no{font-size:30px;font-weight:800;line-height:1.1;}
+    .lvQProw{display:flex;gap:10px;align-items:baseline;padding:10px 12px;border-radius:12px;background:#f7f7f7;flex-wrap:wrap;}
+    .lvQProw small{font-size:12px;font-weight:700;color:#6b7280;min-width:44px;}
+    .lvQProw .key{font-size:24px;color:#16a34a;overflow-wrap:anywhere;}
+    .lvQPnav{display:flex;gap:8px;flex-wrap:wrap;}
+    .lvQPpills{display:grid;grid-template-columns:repeat(auto-fill,minmax(38px,1fr));gap:6px;}
+    .lvQPpills .lvPill{cursor:pointer;font-family:inherit;padding:0;}
+    .lvQPpills .lvPill.sel{outline:3px solid #111827;outline-offset:1px;}
+    @media (max-width:900px){ .lvQPbody{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,55vh) minmax(0,1fr);} }
     .lvPills{display:grid;grid-template-columns:repeat(25,1fr);gap:6px;}
     .lvPill{aspect-ratio:1;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12.5px;border:2px solid #e5e7eb;background:#fff;color:#9ca3af;position:relative;}
     .lvPill.ok{background:#16a34a;border-color:#16a34a;color:#fff;}
@@ -1618,7 +1644,7 @@
           <button class="iPadBtn iPadBtnGhost" onclick="numpadBack()">⌫</button>
         </div>
       </div>
-      <div style="text-align:right;margin-top:10px;font-size:11px;color:#6E6E73;opacity:0.5;">v48.77</div>
+      <div style="text-align:right;margin-top:10px;font-size:11px;color:#6E6E73;opacity:0.5;">v48.78</div>
     </div>
   </div>
 </div>
@@ -2183,7 +2209,7 @@
 <div id="page-admin_live" class="page">
   <div class="container lvPage">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">
-      <div><h1 class="h1" style="display:inline;">🟢 ดูสด</h1><span class="muted lvHdrSub" style="font-size:12px;margin-left:10px;">อัปเดตสด · เห็นแค่ตอบแล้ว/ถูก-ผิด ไม่เห็นตัวเลือกที่เลือก</span></div>
+      <div><h1 class="h1" style="display:inline;">🟢 ดูสด</h1><span class="muted lvHdrSub" style="font-size:12px;margin-left:10px;">อัปเดตสด · เห็นข้อที่ตอบแล้ว ถูก-ผิด และตัวเลือกที่ลูกเลือกผิด</span></div>
       <button class="btn" onclick="navigate('admin')">กลับ Admin</button>
     </div>
     <div id="liveList"></div>
@@ -7196,7 +7222,7 @@ function openPracticeSetSheet(exam, name, hardOn, forceNew) {
 
 // ===================== LIVE SHARE (v48.64) =====================
 // เครื่องลูกส่ง "สถานะสด" ขึ้น cloud ระหว่างทำข้อสอบ (เอกสารเดียวต่อเด็ก: live_<ชื่อ>) ให้ครูเปิดดูจากหน้า Admin
-// - ส่งเฉพาะสถานะ: ข้อที่อยู่, ตอบแล้ว/ถูก/ผิด/ข้าม/ไม่แน่ใจ (เป็นเลขข้อ), เวลาต่อข้อ — ไม่ส่งว่าเลือกตัวเลือกอะไร/เฉลย
+// - ส่งเฉพาะสถานะ: ข้อที่อยู่, ตอบแล้ว/ถูก/ผิด/ข้าม/ไม่แน่ใจ (เป็นเลขข้อ), เวลาต่อข้อ + (v48.78) ตัวเลือกที่เลือกเฉพาะข้อที่ตอบผิด (badPick) — ไม่ส่งเฉลย/ข้อที่ตอบถูก; เฉลยและ PDF ฝั่งครูอ่านจาก Store ของครูเอง
 // - ห้ามกระทบการทำข้อสอบ: ทุกอย่างครอบ try/catch, ไม่ await ในเส้นทางหลัก, เขียนแบบ quiet (ไม่แตะสถานะ sync)
 // - ครอบทุกเส้นทางกรอกคำตอบด้วย "ลายเซ็น" (ข้อปัจจุบัน+คำตอบ+ไม่แน่ใจ) ที่ตัวจับเวลา 1 วิ เทียบ — ไม่ต้องแตะ handler ของแต่ละโหมด
 const LiveShare = (() => {
@@ -7269,7 +7295,20 @@ const LiveShare = (() => {
       Promise.resolve(FirebaseSync.deleteDoc(id)).catch(() => {});
     } catch (e) { _ctx = null; }
   }
-  return { start, submitting, done, stop, active: () => !!_ctx, docId: _docId };
+  // v48.78: ลูกกดออก/ออกจากหน้าข้อสอบก่อนส่ง → ค้างสถานะล่าสุดให้ครูดู (state:'exited', เวลาหยุดนิ่งที่ exitedAt) แทนการลบ doc
+  // เฉพาะที่ตอบแล้ว ≥ 1 ข้อ (ยังไม่ตอบสักข้อ = ไม่มีอะไรให้ดู → ลบเหมือนเดิม กันการ์ดผี); ครูกดลบเองหรือซ่อนเองหลัง 24 ชม.
+  // ลูกกลับมาทำต่อ → start() เขียนทับ doc เดียวกัน การ์ดกลับเป็น "กำลังทำ" เอง
+  function exit() {
+    try {
+      if (!_ctx) return;
+      const p = _build();
+      if (!p || !Array.isArray(p.ans) || !p.ans.length) { stop(); return; }
+      _clear(); _ctx.state = 'exited'; _ctx.awaySince = null;
+      _write(p, { exitedAt: Date.now() }, true);
+      _ctx = null;
+    } catch (e) { _ctx = null; }
+  }
+  return { start, submitting, done, stop, exit, active: () => !!_ctx, docId: _docId };
 })();
 
 // ===================== TAKE PAGE =====================
@@ -7283,14 +7322,14 @@ function cleanupTake(){
   // overlay ของรอบที่ทิ้งไปแล้วต้องไม่ค้างบนจอ (ไม่งั้นกดแล้วไปเริ่ม/ส่งข้อสอบ "ผี" ของ state เก่า)
   document.querySelectorAll('.takeOverlay,#_resumeOverlay').forEach(el=>el.remove());
   document.body.classList.remove('takeHard'); // v48.66
-  LiveShare.stop(); // v48.64: ออก/เปลี่ยนหน้า/เริ่มรอบใหม่ → ถอนสถานะสด (ส่งสำเร็จแล้ว LiveShare.done เคลียร์ ctx ไปก่อน จึงไม่ลบ)
+  LiveShare.exit(); // v48.64: ออก/เปลี่ยนหน้า/เริ่มรอบใหม่ → v48.78: ค้างสถานะล่าสุดให้ครูดู (ตอบ ≥1 ข้อ; ไม่งั้นลบ) (ส่งสำเร็จแล้ว LiveShare.done เคลียร์ ctx ไปก่อน จึงไม่ทำอะไร)
   _takeState=null;
 }
 
 let _pracState=null;
 let _pracPdfViewer=null;
 function cleanupPractice(){
-  LiveShare.stop(); // v48.64
+  LiveShare.exit(); // v48.64; v48.78: ค้างสถานะล่าสุดเมื่อออกกลางคัน
   _pracState=null;
   _pracPdfViewer=null;
 }
@@ -8058,6 +8097,7 @@ ${[1,2,3,4,5,6,7,8,9].map(n=>`<button data-n="${n}" style="padding:16px;border-r
     const eType=_hardMode?'hard':(exam.examType||'mc');
     const weighted=!!exam.weighted && !_halfMode;
     const nos=[],ans=[],ok=[],bad=[],nk=[],free=[],unsure=[],skipped=[],qElapsed={};
+    const badPick={}; // v48.78: ข้อที่ตอบผิด → ตัวเลือก/คำตอบที่ลูกเลือก (ให้ครูเห็นในหน้าดูสด; ข้อถูก/ไม่มีเฉลยไม่ส่ง)
     const cur=qsList[st.currentIndex]; const curNo=cur?(cur.no||cur.number):null;
     const visited=new Set(st.visitOrder||[]);
     let got=0,all=0,changes=0;
@@ -8072,7 +8112,7 @@ ${[1,2,3,4,5,6,7,8,9].map(n=>`<button data-n="${n}" style="padding:16px;border-r
       else if(has){
         if(!q.correct) nk.push(no);
         else if(isAnswerCorrect(a,q.correct,eType)){ ok.push(no); got+=pts; }
-        else bad.push(no);
+        else { bad.push(no); badPick[no]=String(a); }
       } else if(visited.has(no) && no!==curNo) skipped.push(no);
       let ms=st.qElapsedMs[q.id]||0;
       if(cur && q.id===cur.id && st.qStartTs){ const d=Date.now()-st.qStartTs; if(d>0&&d<10*60*1000) ms+=d; }
@@ -8083,7 +8123,7 @@ ${[1,2,3,4,5,6,7,8,9].map(n=>`<button data-n="${n}" style="padding:16px;border-r
       examId:exam.id,examTitle:exam.title,subject:exam.subject||'',examType:eType,weighted,
       ...(_hardMode?{hard:true}:{}),
       startedAt:st.startedAt,pauseOffset:_pauseOffset,durSec:_practiceFree?0:_effDuration,quota:_quotaN,
-      cur:curNo,nos,ans,ok,bad,nk,free,unsure,skipped,changes,
+      cur:curNo,nos,ans,ok,bad,badPick,nk,free,unsure,skipped,changes,
       score:Math.round(got*100)/100,scoreTotal:_halfMode?st.halfQuota:Math.round(all*100)/100,qElapsed};
   }
 
@@ -10939,7 +10979,8 @@ function initPractice(params){
   _pracEnterQuestion();
   // v48.64: สถานะสดสำหรับครู — ถูก/ผิดมาจากผลที่กดยืนยันแล้วของแต่ละข้อ (ไม่มีลิมิตเวลา → ครูเห็นเวลาที่ใช้นับขึ้น)
   function _liveBuildPrac(){
-    const nos=[],ok=[],bad=[],qElapsed={};
+    const nos=[],ok=[],bad=[],qElapsed={}, badPick={}; // v48.78: badPick = ข้อที่ตอบผิด → ที่ลูกเลือก
+    (st.answers||[]).forEach(a=>{ if(a && a.isCorrect===false) badPick[a.questionNo]=String(a.chosen); });
     queue.forEach((q,idx)=>{
       const no=q.no||q.number; nos.push(no);
       const r=st.results[idx]; if(r==='correct') ok.push(no); else if(r==='wrong') bad.push(no);
@@ -10950,7 +10991,7 @@ function initPractice(params){
     const cq=queue[st.currentIdx];
     return {mode:'weakness',examId:exam.id,examTitle:exam.title,subject:exam.subject||'',examType:exam.examType||'mc',weighted:false,
       startedAt:new Date(st.startedAt).getTime(),pauseOffset:0,durSec:0,quota:0,
-      cur:cq?(cq.no||cq.number):null,nos,ans:[...ok,...bad],ok,bad,nk:[],free:[],unsure:[],skipped:[],changes:0,
+      cur:cq?(cq.no||cq.number):null,nos,ans:[...ok,...bad],ok,bad,badPick,nk:[],free:[],unsure:[],skipped:[],changes:0,
       score:ok.length,scoreTotal:queue.length,qElapsed};
   }
   LiveShare.start(userId,_liveBuildPrac);
@@ -11364,7 +11405,7 @@ function initPractice(params){
 // ฟัง live_* (เอกสารสถานะสดจาก LiveShare) เฉพาะตอนครูอยู่หน้า admin / admin_live / home (v48.65)
 // เวลาคำนวณจาก startedAt/durSec/pauseOffset ด้วยนาฬิกาเครื่องครูเอง ทุก 1 วิ (สูตรเดียวกับเครื่องลูก) → เดินต่อแม้ลูกพับแอป/สัญญาณหาย (ประมาณการ)
 const LiveView = (() => {
-  const STALE_MS = 45000, HIDE_ACTIVE_MS = 6 * 3600e3, HIDE_DONE_MS = 2 * 3600e3;
+  const STALE_MS = 45000, HIDE_ACTIVE_MS = 6 * 3600e3, HIDE_DONE_MS = 2 * 3600e3, HIDE_EXITED_MS = 24 * 3600e3; // v48.78: ลูกกดออกก่อนส่ง → ค้างให้ดู 24 ชม. (หรือจนกดลบ)
   const _docs = new Map(); // id สั้น (live_<ชื่อ>) → data
   let _unsub = null, _clock = null;
   const _arr = (x) => Array.isArray(x) ? x : [];
@@ -11373,23 +11414,55 @@ const LiveView = (() => {
 
   function _status(d, now) {
     if (d.state === 'done') return 'done';
+    if (d.state === 'exited') return 'exited'; // v48.78: เครื่องลูกส่งสถานะสุดท้ายแล้วเงียบไปตามปกติ — ไม่ใช่ "ขาดการเชื่อมต่อ"
     if (now - _num(d.ts) > STALE_MS) return 'stale';
     return d.state === 'away' ? 'away' : (d.state === 'submitting' ? 'submitting' : 'active');
   }
-  function _visible(d, now) { return (now - _num(d.ts)) < (d.state === 'done' ? HIDE_DONE_MS : HIDE_ACTIVE_MS); }
-  function _elapsed(d, now) { return d.state === 'done' ? _num(d.usedSeconds) : Math.max(0, Math.floor((now - _num(d.startedAt || now)) / 1000) - _num(d.pauseOffset)); }
+  function _visible(d, now) { return (now - _num(d.ts)) < (d.state === 'done' ? HIDE_DONE_MS : (d.state === 'exited' ? HIDE_EXITED_MS : HIDE_ACTIVE_MS)); }
+  // v48.78: exited = เวลาหยุดนิ่งที่ตอนลูกกดออก (exitedAt) ไม่เดินต่อตามนาฬิกาครู
+  function _elapsed(d, now) { return d.state === 'done' ? _num(d.usedSeconds) : Math.max(0, Math.floor(((d.state === 'exited' ? _num(d.exitedAt || d.ts) : now) - _num(d.startedAt || now)) / 1000) - _num(d.pauseOffset)); }
+  const _ended = (d, now) => ['done', 'exited'].includes(_status(d, now)); // v48.78: ส่งแล้ว/ออกก่อนส่ง → เรียงไว้หลังคนที่กำลังทำ
   function _remaining(d, now) { return _num(d.durSec) > 0 ? Math.max(0, _num(d.durSec) - _elapsed(d, now)) : null; }
   function _list(now) {
     return [..._docs.entries()].filter(([, d]) => d && _visible(d, now))
-      .sort((a, b) => (_status(a[1], now) === 'done') - (_status(b[1], now) === 'done') || _num(b[1].ts) - _num(a[1].ts));
+      .sort((a, b) => _ended(a[1], now) - _ended(b[1], now) || _num(b[1].ts) - _num(a[1].ts));
   }
   const _ago = (sec) => sec < 60 ? sec + ' วิ' : Math.floor(sec / 60) + ' นาที ' + String(sec % 60).padStart(2, '0') + ' วิ';
+
+  // ── v48.78: โจทย์/เฉลยดึงจาก Store ฝั่งครู (doc สดไม่ส่งเฉลยขึ้น cloud) ──
+  function _examOf(d) {
+    try {
+      const s = Store.load(), exam = (s.exams || []).find(e => e.id === d.examId);
+      return exam ? { exam, qs: (s.questions || {})[d.examId] || [] } : null;
+    } catch (e) { return null; }
+  }
+  function _qOf(ex, no) { return (ex && ex.qs.find(q => Number(q.no ?? q.number) === Number(no))) || null; }
+  // เฉลยที่ตรงกับที่ลูกเห็น: โหมดยากของชุดปรนัย = hardAnswer, ชุดพิมพ์คำตอบล้วน/ปกติ = correct (สูตรเดียวกับ computeHalfAwareScoring)
+  function _keyOf(d, ex, no) {
+    const q = _qOf(ex, no); if (!q) return null;
+    const v = (d.hard && ex.exam.examType !== 'hard') ? q.hardAnswer : q.correct;
+    return (v == null || String(v).trim() === '') ? null : String(v).trim();
+  }
+  // ปรนัย A–D → ก–ง · ชุดเติมตัวเลข/โหมดยาก → ค่าที่พิมพ์ ("NONE" = ไม่มีคำตอบ; เฉลยหลายแบบคั่น |)
+  function _fmtAns(d, v) {
+    if (v == null || String(v).trim() === '') return '—';
+    if (d.hard || d.examType === 'hard' || d.examType === 'fillblank-num') return String(v).split('|').map(x => fmtHardAns(x.trim())).join(' | ');
+    return _shotLetter(v);
+  }
+  const _hhmm = (t) => new Date(_num(t)).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+  function _pickRows(d, bad) {
+    const bp = (d.badPick && typeof d.badPick === 'object') ? d.badPick : null, ex = _examOf(d);
+    return bad.map(no => {
+      const key = ex ? _keyOf(d, ex, no) : null;
+      return `<span class="lvPick"><b class="n">ข้อ ${esc(no)}</b> เลือก <b class="x">${esc(_fmtAns(d, bp ? bp[no] : null))}</b> ✗${key ? ` · เฉลย <b class="k">${esc(_fmtAns(d, key))}</b>` : ''}</span>`;
+    }).join('');
+  }
 
   function _card(id, d, now) {
     const st = _status(d, now), nos = _arr(d.nos), n = nos.length;
     const ok = _arr(d.ok), bad = _arr(d.bad), nk = _arr(d.nk), fr = _arr(d.free), un = _arr(d.unsure), sk = _arr(d.skipped), ans = _arr(d.ans);
     const timed = _num(d.durSec) > 0, weak = d.mode === 'weakness';
-    const el = _elapsed(d, now), rem = _remaining(d, now), live = st !== 'done';
+    const el = _elapsed(d, now), rem = _remaining(d, now), live = st !== 'done' && st !== 'exited'; // v48.78: exited ไม่ใช่ "สด" (ไม่มีจังหวะเวลา/ข้ออยู่ข้อนี้ ที่เดินต่อ)
     const contig = nos.every((x, i) => Number(x) === i + 1);
     const curIdx = nos.indexOf(d.cur);
     const answeredN = ans.length, judged = ok.length + bad.length;
@@ -11401,19 +11474,24 @@ const LiveView = (() => {
     else if (st === 'away') chip = `<span class="lvChip am"><span class="lvDot am"></span>ออกจากแอป (พับ/ล็อกจอ) <span data-lv="away" data-id="${idq}"></span></span>`;
     else if (st === 'stale') chip = `<span class="lvChip gr"><span class="lvDot gr"></span>ขาดการเชื่อมต่อ</span><span class="muted" style="font-size:12px;" data-lv="age" data-id="${idq}"></span>`;
     else if (st === 'submitting') chip = `<span class="lvChip bl">กำลังส่งคำตอบ…</span>`;
+    else if (st === 'exited') chip = `<span class="lvChip gr"><span class="lvDot gr"></span>ออกก่อนส่ง · ${_hhmm(d.exitedAt || d.ts)}</span>`; // v48.78
     else chip = `<span class="lvChip bl">✓ ส่งข้อสอบแล้ว</span>`;
     const modeChip = (MODE_LABEL[d.mode] ? `<span class="lvChip gr" style="margin-left:6px;">${MODE_LABEL[d.mode]}</span>` : '') + (d.hard ? `<span class="lvChip" style="margin-left:6px;background:#111827;border-color:#111827;color:#fff;">🔒 โหมดยาก</span>` : ''); // v48.66
-    const head = `<div class="lvR1"><div><span class="t">ดูสด · ${esc(d.name || '')}</span>${modeChip}<span class="s">${esc(d.examTitle || '')}${d.subject ? ' · ' + esc(d.subject) : ''} · ${n} ข้อ${d.weighted ? ' · ถ่วงน้ำหนัก' : ''}</span></div><div class="r">${chip}</div></div>`;
+    // v48.78: ปุ่ม "โจทย์/เฉลย" อยู่แถวหัวการ์ด (ไม่เพิ่มแถว → การ์ดยังพอดีจอเดียว); ไม่พบข้อสอบในเครื่องนี้ → ปุ่มจาง + title
+    const qaBtn = _examOf(d)
+      ? `<button type="button" class="btn lvQa" data-lv-qa="${idq}">📖 โจทย์/เฉลย</button>`
+      : `<button type="button" class="btn lvQa" disabled style="opacity:.5;" title="ไม่พบข้อสอบชุดนี้ในเครื่องนี้" aria-label="โจทย์/เฉลย (ไม่พบข้อสอบชุดนี้ในเครื่องนี้)">📖 โจทย์/เฉลย</button>`;
+    const head = `<div class="lvR1"><div><span class="t">ดูสด · ${esc(d.name || '')}</span>${modeChip}<span class="s">${esc(d.examTitle || '')}${d.subject ? ' · ' + esc(d.subject) : ''} · ${n} ข้อ${d.weighted ? ' · ถ่วงน้ำหนัก' : ''}</span></div><div class="r">${chip}${qaBtn}</div></div>`;
     // ── คอลัมน์เวลา ──
     const tilde = st === 'stale' ? '~' : '', gray = st === 'stale' ? 'color:#9ca3af;' : '';
     let timeCol;
     if (st === 'done') timeCol = `<div class="lvLab"><span>ใช้เวลา</span></div><div class="lvBig">${fmtTime(el)}</div>`;
     else if (timed) {
       const pct = Math.min(100, Math.round(el / _num(d.durSec) * 1000) / 10);
-      timeCol = `<div class="lvLab"><span>เวลาที่เหลือ${st === 'stale' ? ' (ประมาณการ)' : ''}</span><span>ใช้ไป <b data-lv="el" data-id="${idq}">${fmtTime(el)}</b> / ${fmtTime(_num(d.durSec))}</span></div>
+      timeCol = `<div class="lvLab"><span>เวลาที่เหลือ${st === 'stale' ? ' (ประมาณการ)' : (st === 'exited' ? ' (ตอนที่ออก)' : '')}</span><span>ใช้ไป <b data-lv="el" data-id="${idq}">${fmtTime(el)}</b> / ${fmtTime(_num(d.durSec))}</span></div>
         <div class="lvBig" style="${gray}">${tilde}<span data-lv="rem" data-id="${idq}">${fmtTime(rem)}</span></div>
         <div class="lvBar"><i data-lv="bar" data-id="${idq}" style="width:${pct}%"></i></div>`;
-    } else timeCol = `<div class="lvLab"><span>ใช้เวลาไปแล้ว${st === 'stale' ? ' (ประมาณการ)' : ''}</span></div><div class="lvBig" style="${gray}">${tilde}<span data-lv="el" data-id="${idq}">${fmtTime(el)}</span></div>`;
+    } else timeCol = `<div class="lvLab"><span>ใช้เวลาไปแล้ว${st === 'stale' ? ' (ประมาณการ)' : (st === 'exited' ? ' (ตอนที่ออก)' : '')}</span></div><div class="lvBig" style="${gray}">${tilde}<span data-lv="el" data-id="${idq}">${fmtTime(el)}</span></div>`;
     // ── ตัวเลข 6 ช่อง ──
     const qe = d.qElapsed && d.cur != null ? d.qElapsed[d.cur] : null;
     const curSub = [contig ? '' : `ลำดับ ${curIdx + 1}/${n}`, (qe != null && live) ? 'อยู่ข้อนี้ ' + fmtTime(_num(qe) + (st === 'active' ? Math.max(0, Math.floor((now - _num(d.ts)) / 1000)) : 0)) : ''].filter(Boolean).join(' · ');
@@ -11445,7 +11523,7 @@ const LiveView = (() => {
     const pills = nos.map(no => {
       const c = ['lvPill'];
       if (frS.has(no)) c.push('fr'); else if (okS.has(no)) c.push('ok'); else if (badS.has(no)) c.push('bad'); else if (nkS.has(no)) c.push('nk'); else if (skS.has(no)) c.push('sk');
-      if (live && no === d.cur) c.push('cur');
+      if ((live || st === 'exited') && no === d.cur) c.push('cur'); // v48.78: exited ไฮไลต์ข้อที่ลูกออก
       return `<div class="${c.join(' ')}">${esc(no)}${unS.has(no) ? '<sup>🤔</sup>' : ''}</div>`;
     }).join('');
     const legend = `<div class="lvLegend"><span><i style="background:#16a34a;border-color:#16a34a;"></i>ถูก</span><span><i style="background:#ef4444;border-color:#ef4444;"></i>ผิด</span>${weak ? '' : '<span><i style="border:2px dashed #ef4444;"></i>ข้าม</span><span><i style="background:#fffbeb;border-color:#f59e0b;"></i>ข้อฟรี</span>'}${nk.length ? '<span><i style="background:#111827;border-color:#111827;"></i>ตอบแล้ว (ไม่มีเฉลย)</span>' : ''}<span><i style="border-color:#2563eb;"></i>ปัจจุบัน</span><span><i></i>ยังไม่ถึง</span></div>`;
@@ -11453,14 +11531,116 @@ const LiveView = (() => {
     let note = '';
     if (st === 'away' && timed) note = 'ลูกออกจากหน้าข้อสอบ — เวลา<b>ยังเดินอยู่</b> (ข้อสอบนับเวลาตามนาฬิกาจริง)';
     else if (st === 'stale') note = 'ไม่ได้รับสัญญาณจากเครื่องลูก — อาจเน็ตหลุดหรือปิดแอป ถ้าลูกเปิดแอปใหม่ ระบบไม่นับเวลาช่วงที่ปิด ตัวเลขอาจเพิ่มกลับขึ้นมา';
-    const actions = st === 'done'
-      ? `<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">${d.attemptId ? `<button class="btn btnPrimary" data-lv-review="${esc(d.attemptId)}">ดูผลละเอียด →</button>` : ''}<button class="btn" data-lv-del="${idq}">ลบรายการนี้</button></div>`
-      : (st === 'stale' ? `<div style="margin-top:10px;"><button class="btn" data-lv-del="${idq}">ลบรายการนี้</button></div>` : '');
+    else if (st === 'exited') note = 'ลูกกดออกจากข้อสอบก่อนส่ง — แสดงสถานะล่าสุดก่อนออก (เวลาหยุดนิ่ง) ถ้าลูกกลับมาทำต่อ การ์ดนี้จะเดินต่อเอง'; // v48.78
+    // v48.78: ข้อที่ผิด → ลูกเลือกอะไร (+ เฉลยจาก Store ฝั่งครู); doc จากเครื่องลูกเวอร์ชันเก่าไม่มี badPick → บอกตรงๆ
+    const pickBox = bad.length
+      ? `<div class="lvPicks"><span class="h">ข้อที่ผิด · ลูกเลือก</span>${(d.badPick && typeof d.badPick === 'object') ? _pickRows(d, bad) : '<span class="muted" style="font-size:12px;">เครื่องลูกเป็นเวอร์ชันเก่า (ยังไม่เห็นตัวเลือก)</span>'}</div>` : '';
+    const actions = ['done', 'stale', 'exited'].includes(st)
+      ? `<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">${st === 'done' && d.attemptId ? `<button class="btn btnPrimary" data-lv-review="${esc(d.attemptId)}">ดูผลละเอียด →</button>` : ''}<button class="btn" data-lv-del="${idq}">ลบรายการนี้</button></div>` : '';
     return `<div class="lvCard" data-lv-card="${idq}" data-status="${st}">${head}
       ${note ? `<div class="lvPace lvNote${st === 'away' ? ' warn' : ''}">${note}</div>` : ''}
       <div class="card lvMain" style="${st === 'stale' ? 'background:#f9fafb;' : ''}"><div>${timeCol}</div><div><div class="lvMx">${tiles}</div></div><div>${pace}${slowBox}${nkNote}</div></div>
-      <div class="card lvPc"><div class="h"><b>ภาพรวมรายข้อ</b>${legend}</div><div class="lvPills">${pills}</div></div>
+      <div class="card lvPc"><div class="h"><b>ภาพรวมรายข้อ</b>${legend}</div><div class="lvPills">${pills}</div>${pickBox}</div>
       ${actions}</div>`;
+  }
+
+  // ===== v48.78: แผง "โจทย์/เฉลย" เต็มจอ — เปิดจากปุ่มในการ์ด: PDF เดียวกับที่ลูกเห็น + เฉลย + สิ่งที่ลูกเลือก ตามข้อที่ลูกอยู่ =====
+  // อยู่นอก #liveList (การ์ด re-render ทุกครั้งที่สถานะเปลี่ยน แผงจึงไม่หาย); เฉลย/PDF มาจาก Store ฝั่งครู ไม่ได้ส่งผ่าน cloud
+  let _qp = null; // { id, no, follow, viewer, sig, shownNo }
+  const QP_STATUS = { active: 'กำลังทำ', away: 'ออกจากแอป', stale: 'ขาดการเชื่อมต่อ', submitting: 'กำลังส่งคำตอบ', done: 'ส่งข้อสอบแล้ว', exited: 'ออกก่อนส่ง' };
+  function _qpKeyHandler(e) { if (e.key === 'Escape') closePanel(); }
+  function closePanel() {
+    document.removeEventListener('keydown', _qpKeyHandler);
+    const ov = document.getElementById('lvQP'); if (ov) ov.remove();
+    if (_qp && _qp.viewer) { try { _qp.viewer.destroy(); } catch (e) {} }
+    _qp = null;
+  }
+  async function _qpLoadPdf(d, ex) {
+    const host = document.getElementById('lvQPhost'); if (!host) return;
+    let url = ((d.hard && ex.exam.examType !== 'hard') ? ex.exam.hardPdfUrl : ex.exam.pdfUrl) || ''; // PDF ที่ลูกเห็นจริง (โหมดยาก = ฉบับซ่อนตัวเลือก)
+    if (!url) { host.innerHTML = '<div class="lvQPmsg">ชุดนี้ไม่มีไฟล์โจทย์ (PDF)</div>'; return; }
+    if (/drive\.google\.com/.test(url)) { host.innerHTML = `<div class="lvQPmsg"><div>ไฟล์โจทย์อยู่บน Google Drive</div><a class="btn btnPrimary" href="${esc(url)}" target="_blank" rel="noopener">เปิดโจทย์ในแท็บใหม่</a></div>`; return; }
+    try {
+      if (url.startsWith('localpdf:')) { const blob = await PdfDB.get(url.slice('localpdf:'.length)); if (!blob) throw new Error('ไม่พบไฟล์ PDF'); url = URL.createObjectURL(blob); }
+      else if (url.startsWith('./') || url.startsWith('../')) url = new URL(url, window.location.href).href;
+      if (!_qp || !document.getElementById('lvQPviewer')) return; // ปิดแผงระหว่างโหลด
+      _qp.viewer = PdfViewer.create('lvQPviewer');
+      const q = _qOf(ex, _qp.no);
+      await _qp.viewer.loadUrl(url, (q && q.page) || 1);
+    } catch (e) { const h = document.getElementById('lvQPhost'); if (h) h.innerHTML = `<div class="lvQPmsg">โหลดโจทย์ไม่ได้ — ${esc((e && e.message) || e)}</div>`; }
+  }
+  function _qpRender(force) {
+    if (!_qp) return;
+    const d = _docs.get(_qp.id);
+    if (!d) { closePanel(); try { toast('รายการสดนี้ถูกลบแล้ว'); } catch (e) {} return; }
+    const ex = _examOf(d), nos = _arr(d.nos), now = Date.now(), st = _status(d, now);
+    if (_qp.follow && d.cur != null && nos.some(x => String(x) === String(d.cur))) _qp.no = nos.find(x => String(x) === String(d.cur));
+    if (_qp.no == null || !nos.some(x => String(x) === String(_qp.no))) _qp.no = nos.length ? nos[0] : null;
+    const no = _qp.no;
+    const sig = [no, _qp.follow, st, d.cur, _arr(d.ok).join(), _arr(d.bad).join(), JSON.stringify(d.badPick || {}), _arr(d.skipped).join(), _arr(d.nk).join(), _arr(d.free).join()].join('|');
+    if (!force && sig === _qp.sig) return;
+    _qp.sig = sig;
+    const q = _qOf(ex, no), page = (q && q.page) || 1, key = ex ? _keyOf(d, ex, no) : null;
+    if (_qp.shownNo !== no) { _qp.shownNo = no; try { if (_qp.viewer) _qp.viewer.setPage(page); } catch (e) {} } // ข้อเปลี่ยน → เลื่อน PDF ไปหน้าของข้อนั้น
+    const okS = new Set(_arr(d.ok)), badS = new Set(_arr(d.bad)), nkS = new Set(_arr(d.nk)), frS = new Set(_arr(d.free)), skS = new Set(_arr(d.skipped));
+    const bp = (d.badPick && typeof d.badPick === 'object') ? d.badPick : null;
+    let kid;
+    if (frS.has(no)) kid = 'ข้อฟรี';
+    else if (okS.has(no)) kid = '<b style="color:#16a34a;">ตอบถูก ✓</b>';
+    else if (badS.has(no)) kid = bp ? `เลือก <b class="x" style="color:#dc2626;font-size:20px;">${esc(_fmtAns(d, bp[no]))}</b> <b style="color:#dc2626;">✗</b>` : '<b style="color:#dc2626;">ตอบผิด ✗</b> <span class="muted">(เครื่องลูกยังเป็นเวอร์ชันเก่า — ไม่เห็นตัวเลือก)</span>';
+    else if (nkS.has(no)) kid = 'ตอบแล้ว (ยังไม่มีเฉลยในระบบ ตรวจไม่ได้)';
+    else if (skS.has(no)) kid = '<b style="color:#b91c1c;">ข้ามไป</b>';
+    else kid = String(no) === String(d.cur) && ['active', 'away', 'submitting'].includes(st) ? 'กำลังทำข้อนี้ (ยังไม่ตอบ)' : 'ยังไม่ได้ตอบ';
+    const idx = nos.findIndex(x => String(x) === String(no));
+    const pills = nos.map(x => {
+      const c = ['lvPill'];
+      if (frS.has(x)) c.push('fr'); else if (okS.has(x)) c.push('ok'); else if (badS.has(x)) c.push('bad'); else if (nkS.has(x)) c.push('nk'); else if (skS.has(x)) c.push('sk');
+      if (String(x) === String(d.cur)) c.push('cur');
+      if (String(x) === String(no)) c.push('sel');
+      return `<button type="button" class="${c.join(' ')}" data-qp-no="${esc(x)}" aria-label="ข้อ ${esc(x)}"${String(x) === String(no) ? ' aria-current="true"' : ''}>${esc(x)}</button>`;
+    }).join('');
+    const away = d.cur != null && String(d.cur) !== String(no);
+    const side = document.getElementById('lvQPside'), sub = document.getElementById('lvQPsub'), ck = document.getElementById('lvQPfollow');
+    if (ck) ck.checked = !!_qp.follow;
+    if (sub) sub.textContent = `${d.name || ''} · ${d.examTitle || ''} · ${QP_STATUS[st] || ''}`;
+    if (!side) return;
+    side.innerHTML = `<div class="lvQPq"><div class="no">ข้อ ${esc(no == null ? '–' : no)}</div><div class="muted" style="font-size:13px;">หน้า ${esc(page)} ของไฟล์โจทย์</div></div>
+      <div class="lvQProw"><small>เฉลย</small><b class="key">${key ? esc(_fmtAns(d, key)) : '<span class="muted" style="font-size:15px;">ยังไม่มีเฉลยในระบบ</span>'}</b></div>
+      <div class="lvQProw"><small>ลูก</small><span>${kid}</span></div>
+      ${away ? `<div><button type="button" class="btn" data-qp-jump>ไปที่ข้อ ${esc(d.cur)} (ข้อที่ลูกอยู่)</button></div>` : ''}
+      <div class="lvQPnav"><button type="button" class="btn" data-qp-step="-1"${idx <= 0 ? ' disabled' : ''}>‹ ข้อก่อนหน้า</button><button type="button" class="btn" data-qp-step="1"${idx < 0 || idx >= nos.length - 1 ? ' disabled' : ''}>ข้อถัดไป ›</button></div>
+      <div class="lvQPpills">${pills}</div>
+      <div class="muted" style="font-size:12px;">ขอบน้ำเงิน = ข้อที่ลูกอยู่ · กรอบดำหนา = ข้อที่กำลังดู · เปิด "ตามข้อที่ลูกอยู่" ให้แผงเลื่อนตามลูกเอง</div>`;
+  }
+  function openPanel(id) {
+    const d = _docs.get(id); if (!d) return;
+    const ex = _examOf(d);
+    if (!ex) { try { toast('ไม่พบข้อสอบชุดนี้ในเครื่องนี้'); } catch (e) {} return; }
+    closePanel();
+    const ov = document.createElement('div');
+    ov.id = 'lvQP'; ov.className = 'lvQP'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'โจทย์และเฉลย');
+    ov.innerHTML = `<div class="lvQPhd"><div class="t"><b>โจทย์/เฉลย · ดูสด</b><small id="lvQPsub"></small></div>
+        <label class="lvQPfollow"><input type="checkbox" id="lvQPfollow" checked> ตามข้อที่ลูกอยู่</label>
+        <button type="button" class="btn" id="lvQPclose" aria-label="ปิดแผงโจทย์/เฉลย">ปิด ✕</button></div>
+      <div class="lvQPbody"><div class="lvQPpdf"><div class="abs" id="lvQPhost"><div id="lvQPviewer"></div></div></div><div class="lvQPside" id="lvQPside"></div></div>`;
+    document.body.appendChild(ov);
+    _qp = { id, no: d.cur != null ? d.cur : null, follow: true, viewer: null, sig: '', shownNo: null };
+    ov.querySelector('#lvQPclose').addEventListener('click', closePanel);
+    ov.querySelector('#lvQPfollow').addEventListener('change', (e) => { if (_qp) { _qp.follow = e.target.checked; _qpRender(true); } });
+    ov.querySelector('#lvQPside').addEventListener('click', (e) => {
+      const t = e.target.closest('button'); if (!t || !_qp) return;
+      const dd = _docs.get(_qp.id); if (!dd) return;
+      const nn = _arr(dd.nos), i = nn.findIndex(x => String(x) === String(_qp.no));
+      if (t.hasAttribute('data-qp-jump')) _qp.follow = true;
+      else if (t.dataset.qpNo != null) { _qp.no = nn.find(x => String(x) === t.dataset.qpNo); _qp.follow = false; }
+      else if (t.dataset.qpStep) { const j = i + Number(t.dataset.qpStep); if (j >= 0 && j < nn.length) { _qp.no = nn[j]; _qp.follow = false; } }
+      else return;
+      _qpRender(true);
+    });
+    document.addEventListener('keydown', _qpKeyHandler);
+    _qpRender(true);
+    const cb = ov.querySelector('#lvQPclose'); if (cb) cb.focus();
+    _qpLoadPdf(d, ex);
   }
 
   function renderPage() {
@@ -11473,6 +11653,7 @@ const LiveView = (() => {
     el.innerHTML = rows.map(([id, d]) => _card(id, d, now)).join('');
     el.querySelectorAll('[data-lv-review]').forEach(b => b.addEventListener('click', () => navigate('review', { attemptId: b.dataset.lvReview })));
     el.querySelectorAll('[data-lv-del]').forEach(b => b.addEventListener('click', () => remove(b.dataset.lvDel)));
+    el.querySelectorAll('[data-lv-qa]').forEach(b => b.addEventListener('click', () => openPanel(b.dataset.lvQa))); // v48.78
     _tickClocks();
   }
 
@@ -11540,6 +11721,7 @@ const LiveView = (() => {
     });
   }
   function _rerender() {
+    try { _qpRender(); } catch (e) { console.warn('[live] qp err', e); } // v48.78: แผงโจทย์/เฉลยอัปเดตตามข้อมูลสด (เทียบ sig — ไม่โหลด PDF ซ้ำ)
     if (window._currentPage === 'admin_live') renderPage();
     else if (window._currentPage === 'admin') { try { renderBanner(); } catch (e) {} }
     else if (window._currentPage === 'home') { try { renderHomeBox(true); } catch (e) {} }
@@ -11552,19 +11734,20 @@ const LiveView = (() => {
       changes.forEach(c => { const id = String(c.id).slice(pre); if (c.type === 'removed' || !c.data) _docs.delete(id); else _docs.set(id, c.data); });
       _rerender();
     });
-    _clock = setInterval(() => { try { _tickClocks(); if (window._currentPage === 'admin') renderBanner(); else if (window._currentPage === 'home') renderHomeBox(); } catch (e) {} }, 1000);
+    _clock = setInterval(() => { try { _tickClocks(); _qpRender(); if (window._currentPage === 'admin') renderBanner(); else if (window._currentPage === 'home') renderHomeBox(); } catch (e) {} }, 1000);
   }
   function leave() {
+    closePanel(); // v48.78
     if (_unsub) { try { _unsub(); } catch (e) {} _unsub = null; }
     if (_clock) { clearInterval(_clock); _clock = null; }
     _docs.clear();
   }
-  function onNavigate(page) { if (page === 'admin' || page === 'admin_live' || page === 'home') enter(); else leave(); } // v48.65: + หน้าแรก (ครู)
+  function onNavigate(page) { if (page !== 'admin_live') closePanel(); if (page === 'admin' || page === 'admin_live' || page === 'home') enter(); else leave(); } // v48.65: + หน้าแรก (ครู); v48.78: แผงโจทย์/เฉลยอยู่เฉพาะหน้าดูสด
   function remove(id) {
     _docs.delete(id); renderPage();
     Promise.resolve(FirebaseSync.deleteDoc(id)).catch(() => {});
   }
-  return { enter, leave, onNavigate, renderPage, renderBanner, homeHtml, renderHomeBox, remove, _docs };
+  return { enter, leave, onNavigate, renderPage, renderBanner, homeHtml, renderHomeBox, remove, openPanel, closePanel, _docs };
 })();
 function initAdminLive(){
   LiveView.enter();
@@ -18431,7 +18614,7 @@ function initEntranceCompare(params) {
 </style>
 <script>
 (function(){
-  const CURRENT_VERSION = 'v48.77';
+  const CURRENT_VERSION = 'v48.78';
   const CHECK_INTERVAL = 5 * 60 * 1000; // check every 5 minutes
   let _prompted = false;
   // v48.44: PWA ติดตั้งจากไอคอนโฮมสกรีน (manifest start_url ตายตัว "/Quiz-app/") —
