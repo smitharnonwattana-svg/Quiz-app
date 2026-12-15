@@ -6784,7 +6784,7 @@ currentSection = 'statsSummary';
 // ─────────────────────────────────────────────────────────────────
 currentSection = 'liveQA';
 {
-  const QA_FILE = 'index_preview.html';
+  const QA_FILE = 'index.html';
   const NSL = '127_0_0_1_';
   const FAKE = new URL('./fake-firestore.js', import.meta.url).pathname;
   const qq = (id, no, correct, extra = {}) => ({ id, no, number: no, page: 1, correct, choices: { A: 'a', B: 'b', C: 'c', D: 'd' }, ...extra });

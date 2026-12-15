@@ -31,7 +31,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <!-- APP_VERSION: v48.78 -->
+  <!-- APP_VERSION: v48.79 -->
   <style>
     :root{--border:#e5e7eb;--muted:#6b7280;--bg:#f9fafb;--black:#111827;--ok:#16a34a;--warn:#f59e0b;}
     *{box-sizing:border-box;}
@@ -1644,7 +1644,7 @@
           <button class="iPadBtn iPadBtnGhost" onclick="numpadBack()">⌫</button>
         </div>
       </div>
-      <div style="text-align:right;margin-top:10px;font-size:11px;color:#6E6E73;opacity:0.5;">v48.78</div>
+      <div style="text-align:right;margin-top:10px;font-size:11px;color:#6E6E73;opacity:0.5;">v48.79</div>
     </div>
   </div>
 </div>
@@ -11546,7 +11546,8 @@ const LiveView = (() => {
 
   // ===== v48.78: แผง "โจทย์/เฉลย" เต็มจอ — เปิดจากปุ่มในการ์ด: PDF เดียวกับที่ลูกเห็น + เฉลย + สิ่งที่ลูกเลือก ตามข้อที่ลูกอยู่ =====
   // อยู่นอก #liveList (การ์ด re-render ทุกครั้งที่สถานะเปลี่ยน แผงจึงไม่หาย); เฉลย/PDF มาจาก Store ฝั่งครู ไม่ได้ส่งผ่าน cloud
-  let _qp = null; // { id, no, follow, viewer, sig, shownNo }
+  let _qp = null; // { id, no, follow, viewer, sig, shownNo, tok, ekey }
+  let _qpSeq = 0;  // v48.79: โทเคนต่อการโหลด PDF — กันโหลดเก่า (ปิด/เปิดแผงใหม่ หรือลูกเปลี่ยนชุด) มาสร้าง viewer ซ้อน
   const QP_STATUS = { active: 'กำลังทำ', away: 'ออกจากแอป', stale: 'ขาดการเชื่อมต่อ', submitting: 'กำลังส่งคำตอบ', done: 'ส่งข้อสอบแล้ว', exited: 'ออกก่อนส่ง' };
   function _qpKeyHandler(e) { if (e.key === 'Escape') closePanel(); }
   function closePanel() {
@@ -11556,24 +11557,35 @@ const LiveView = (() => {
     _qp = null;
   }
   async function _qpLoadPdf(d, ex) {
-    const host = document.getElementById('lvQPhost'); if (!host) return;
+    const host = document.getElementById('lvQPhost'); if (!host || !_qp) return;
+    const tok = _qp.tok = ++_qpSeq, live = () => _qp && _qp.tok === tok && !!document.getElementById('lvQPviewer');
     let url = ((d.hard && ex.exam.examType !== 'hard') ? ex.exam.hardPdfUrl : ex.exam.pdfUrl) || ''; // PDF ที่ลูกเห็นจริง (โหมดยาก = ฉบับซ่อนตัวเลือก)
     if (!url) { host.innerHTML = '<div class="lvQPmsg">ชุดนี้ไม่มีไฟล์โจทย์ (PDF)</div>'; return; }
     if (/drive\.google\.com/.test(url)) { host.innerHTML = `<div class="lvQPmsg"><div>ไฟล์โจทย์อยู่บน Google Drive</div><a class="btn btnPrimary" href="${esc(url)}" target="_blank" rel="noopener">เปิดโจทย์ในแท็บใหม่</a></div>`; return; }
     try {
       if (url.startsWith('localpdf:')) { const blob = await PdfDB.get(url.slice('localpdf:'.length)); if (!blob) throw new Error('ไม่พบไฟล์ PDF'); url = URL.createObjectURL(blob); }
       else if (url.startsWith('./') || url.startsWith('../')) url = new URL(url, window.location.href).href;
-      if (!_qp || !document.getElementById('lvQPviewer')) return; // ปิดแผงระหว่างโหลด
-      _qp.viewer = PdfViewer.create('lvQPviewer');
+      if (!live()) return; // ปิดแผง/เปลี่ยนชุดระหว่างโหลด
+      const viewer = _qp.viewer = PdfViewer.create('lvQPviewer');
       const q = _qOf(ex, _qp.no);
-      await _qp.viewer.loadUrl(url, (q && q.page) || 1);
-    } catch (e) { const h = document.getElementById('lvQPhost'); if (h) h.innerHTML = `<div class="lvQPmsg">โหลดโจทย์ไม่ได้ — ${esc((e && e.message) || e)}</div>`; }
+      await viewer.loadUrl(url, (q && q.page) || 1);
+      if (live()) { _qp.shownNo = null; _qpRender(true); } // v48.79: ลูกอาจเลื่อนข้อระหว่างโหลด (setPage ก่อนโหลดเสร็จไม่มีผล) → เลื่อนไปหน้าของข้อปัจจุบันอีกครั้ง
+    } catch (e) { const h = live() && document.getElementById('lvQPhost'); if (h) h.innerHTML = `<div class="lvQPmsg">โหลดโจทย์ไม่ได้ — ${esc((e && e.message) || e)}</div>`; }
   }
   function _qpRender(force) {
     if (!_qp) return;
     const d = _docs.get(_qp.id);
     if (!d) { closePanel(); try { toast('รายการสดนี้ถูกลบแล้ว'); } catch (e) {} return; }
     const ex = _examOf(d), nos = _arr(d.nos), now = Date.now(), st = _status(d, now);
+    const ekey = (d.examId || '') + '|' + (d.hard ? 1 : 0);
+    if (_qp.ekey !== undefined && _qp.ekey !== ekey) { // v48.79: ลูกเปลี่ยนไปทำชุดอื่น (doc เดิมถูกเขียนทับ) → ทิ้ง viewer เก่า แล้วโหลดไฟล์โจทย์ของชุดใหม่
+      if (_qp.viewer) { try { _qp.viewer.destroy(); } catch (e) {} _qp.viewer = null; }
+      _qp.tok = ++_qpSeq; _qp.shownNo = null; _qp.ekey = ekey; force = true;
+      const host = document.getElementById('lvQPhost');
+      if (host) host.innerHTML = '<div id="lvQPviewer"></div>';
+      if (ex) _qpLoadPdf(d, ex); else if (host) host.innerHTML = '<div class="lvQPmsg">ไม่พบข้อสอบชุดนี้ในเครื่องนี้</div>';
+    }
+    _qp.ekey = ekey;
     if (_qp.follow && d.cur != null && nos.some(x => String(x) === String(d.cur))) _qp.no = nos.find(x => String(x) === String(d.cur));
     if (_qp.no == null || !nos.some(x => String(x) === String(_qp.no))) _qp.no = nos.length ? nos[0] : null;
     const no = _qp.no;
@@ -18614,7 +18626,7 @@ function initEntranceCompare(params) {
 </style>
 <script>
 (function(){
-  const CURRENT_VERSION = 'v48.78';
+  const CURRENT_VERSION = 'v48.79';
   const CHECK_INTERVAL = 5 * 60 * 1000; // check every 5 minutes
   let _prompted = false;
   // v48.44: PWA ติดตั้งจากไอคอนโฮมสกรีน (manifest start_url ตายตัว "/Quiz-app/") —
