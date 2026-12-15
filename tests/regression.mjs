@@ -5297,7 +5297,7 @@ currentSection = 'shareExam';
 // ─────────────────────────────────────────────────────────────────
 currentSection = 'liveView';
 {
-  const LV_FILE = 'index.html';
+  const LV_FILE = 'index_preview.html';
   const NSL = '127_0_0_1_';
   const FAKE = new URL('./fake-firestore.js', import.meta.url).pathname;
   const mq = (id, no, correct, extra = {}) => ({ id, no, number: no, page: 1, correct, choices: { A: 'a', B: 'b', C: 'c', D: 'd' }, ...extra });
@@ -5339,7 +5339,7 @@ currentSection = 'liveView';
   const doc = (page, name = 'ณนนท์') => page.evaluate(([id]) => { const d = __fakeFS.get(id); return d ? JSON.parse(d._d) : null; }, [NSL + 'live_' + name]);
   const pick = (page, i) => page.evaluate((i) => { [...document.querySelectorAll('#takeChoices .choice')][i].click(); }, i);
   const nextQ = (page) => page.click('#takeNextBtn');
-  const WL = ['mode', 'examId', 'examTitle', 'subject', 'examType', 'weighted', 'startedAt', 'pauseOffset', 'durSec', 'quota', 'cur', 'nos', 'ans', 'ok', 'bad', 'nk', 'free', 'unsure', 'skipped', 'changes', 'score', 'scoreTotal', 'qElapsed', 'v', 'name', 'state', 'awaySince', 'ts'];
+  const WL = ['mode', 'examId', 'examTitle', 'subject', 'examType', 'weighted', 'startedAt', 'pauseOffset', 'durSec', 'quota', 'cur', 'nos', 'ans', 'ok', 'bad', 'nk', 'free', 'unsure', 'skipped', 'changes', 'score', 'scoreTotal', 'qElapsed', 'v', 'name', 'state', 'awaySince', 'ts', 'badPick', 'exitedAt']; // v48.97p: + badPick (ตัวเลือกที่เลือกเฉพาะข้อที่ผิด), exitedAt (ลูกกดออกก่อนส่ง)
 
   // ── 1) จับเวลาปกติ mc: ถูก/ผิด/ไม่มีเฉลย/ข้อฟรี/ข้อ 5 ตัวเลือก/ข้าม/ไม่แน่ใจ/เปลี่ยนคำตอบ ──
   {
@@ -5358,7 +5358,7 @@ currentSection = 'liveView';
     const d1 = await doc(child);
     check('liveView: ถูก/ผิด/ไม่มีเฉลย/ข้อฟรี/ข้าม/ไม่แน่ใจ ตรงกับสูตร submit (ok[1,6] bad[3] nk[4] free[5] skipped[2] unsure[3] ans[1,3,4,6] cur 6)', JSON.stringify([d1.ok, d1.bad, d1.nk, d1.free, d1.skipped, d1.unsure, d1.ans, d1.cur]) === JSON.stringify([[1, 6], [3], [4], [5], [2], [3], [1, 3, 4, 6], 6]), JSON.stringify(d1));
     check('liveView: คะแนนสด = ถูก 2 + ข้อฟรี 1 = 3 จาก 6 (เหมือนสูตรตอนส่งจริง)', d1.score === 3 && d1.scoreTotal === 6, JSON.stringify([d1.score, d1.scoreTotal]));
-    check('liveView: เอกสารมีเฉพาะฟิลด์สถานะ — ไม่มีตัวเลือกที่เลือก/เฉลย/answers/chosen (กันรั่ว)', Object.keys(d1).every(k => WL.includes(k)) && !/"answers"|"chosen"|"correct"|"choices"/.test(JSON.stringify(d1)), Object.keys(d1).filter(k => !WL.includes(k)).join());
+    check('liveView: เอกสารมีเฉพาะฟิลด์สถานะ — มีตัวเลือกที่เลือก "เฉพาะข้อที่ผิด" (badPick) ไม่มีเฉลย/answers/chosen (กันรั่ว)', Object.keys(d1).every(k => WL.includes(k)) && !/"answers"|"chosen"|"correct"|"choices"/.test(JSON.stringify(d1)), Object.keys(d1).filter(k => !WL.includes(k)).join());
     check('liveView: มีเวลาต่อข้อ (qElapsed) ของข้อที่แวะดู', d1.qElapsed && typeof d1.qElapsed === 'object', JSON.stringify(d1.qElapsed));
     // เปลี่ยนคำตอบข้อ 1 → ถูกกลายเป็นผิด + นับจำนวนครั้งที่เปลี่ยน
     await child.evaluate(() => document.querySelectorAll('#takeNums button')[0].click()); await child.waitForTimeout(150);
@@ -5498,15 +5498,16 @@ currentSection = 'liveView';
     await c.evaluate(() => [...document.querySelectorAll('#_resumeOverlay button')].find(b => /ทำต่อ/.test(b.textContent)).click()); await c.waitForTimeout(2200);
     const dr = await doc(c);
     check('liveView: resume (รีโหลดแล้ว "ทำต่อ") → ส่งสถานะต่อจากเดิม: startedAt เดิม + คำตอบเดิมยังอยู่ + active', !!pop && dr.state === 'active' && dr.startedAt === s0 && JSON.stringify(dr.ok) === '[1]' && dr.pauseOffset >= 0, JSON.stringify([!!pop, dr.state, dr.startedAt === s0, dr.ok]));
-    // ออกกลางคัน (ปุ่มออก) → ลบเอกสาร
+    // ออกกลางคัน (ปุ่มออก) — ตอบแล้ว 1 ข้อ → v48.97p: ค้างสถานะล่าสุด state:'exited' (เดิมลบเอกสาร)
     await c.evaluate(() => document.getElementById('takeExitBtn').click()); await c.waitForTimeout(600);
-    check('liveView: กดออกจากการทำข้อสอบ → เอกสารสดถูกลบ', !(await doc(c)), '');
+    const dx = await doc(c);
+    check('liveView: กดออกจากการทำข้อสอบ (ตอบแล้ว 1 ข้อ) → เอกสารสดค้างไว้ state:exited + exitedAt + ข้อมูลล่าสุด (ok[1])', !!dx && dx.state === 'exited' && typeof dx.exitedAt === 'number' && JSON.stringify(dx.ok) === '[1]', JSON.stringify(dx));
     // เปลี่ยนหน้ากลางคัน → ลบ (ออกแล้วคำตอบยังค้างไว้ให้ resume → ล้างก่อนเริ่มรอบใหม่)
     await c.evaluate(() => localStorage.removeItem('nanont:takeResume:ณนนท์'));
     await take(c, { id: 'e1', takerName: 'ณนนท์' });
-    check('liveView: เริ่มรอบใหม่ → ส่งสถานะใหม่ (active)', (await doc(c)) && (await doc(c)).state === 'active', '');
+    check('liveView: เริ่มรอบใหม่ → ส่งสถานะใหม่ (active) เขียนทับ exited (ไม่มี exitedAt ค้าง)', (await doc(c)) && (await doc(c)).state === 'active' && !('exitedAt' in (await doc(c))), '');
     await c.evaluate(() => navigate('home')); await c.waitForTimeout(500);
-    check('liveView: เปลี่ยนไปหน้าอื่นกลางคัน (navigate) → เอกสารสดถูกลบ', !(await doc(c)), '');
+    check('liveView: เปลี่ยนไปหน้าอื่นกลางคัน (navigate) ทั้งที่ยังไม่ตอบสักข้อ → เอกสารสดถูกลบ (ไม่เหลือการ์ดว่าง)', !(await doc(c)), '');
     // throttle + quiet
     await c.evaluate(() => localStorage.removeItem('nanont:takeResume:ณนนท์'));
     await take(c, { id: 'e1', takerName: 'ณนนท์' });
@@ -6775,6 +6776,250 @@ currentSection = 'statsSummary';
     check('statsSummary: ผลที่ไม่มีข้อมูลคำตอบเลย — ถือว่าตอบแล้วตัดสินจาก isCorrect (2 ข้อ · 1 ถูก · 1 ผิด) ไม่ขึ้น "ข้ามไม่ตอบ"', bare && bare[1].includes('2 ข้อ') && !bare[1].includes('ข้ามไม่ตอบ') && bare[2].includes('1 ถูก') && bare[2].includes('1 ผิด'), JSON.stringify(bare));
   }
   check('statsSummary: ไม่มี error ในหน้า', errs.length === 0, JSON.stringify(errs));
+}
+
+// ─────────────────────────────────────────────────────────────────
+// Section: liveQA (v48.97p, ชี้ preview ชั่วคราว) — หน้าดูสดฝั่งพ่อ/ครู:
+// (1) ข้อที่ลูกตอบผิด → เห็นตัวเลือกที่เลือก (badPick) + เฉลย (2) ลูกกดออกก่อนส่ง → การ์ดค้างสถานะ exited (เวลาหยุดนิ่ง) (3) แผง "โจทย์/เฉลย" เต็มจอตามข้อที่ลูกอยู่
+// ─────────────────────────────────────────────────────────────────
+currentSection = 'liveQA';
+{
+  const QA_FILE = 'index_preview.html';
+  const NSL = '127_0_0_1_';
+  const FAKE = new URL('./fake-firestore.js', import.meta.url).pathname;
+  const qq = (id, no, correct, extra = {}) => ({ id, no, number: no, page: 1, correct, choices: { A: 'a', B: 'b', C: 'c', D: 'd' }, ...extra });
+  const qaStore = () => baseCache({
+    exams: [
+      mkExam('e1', 'ชุดดูสด', 'คณิตศาสตร์', { questionCount: 6, durationSeconds: 600, pdfUrl: 'https://x/e1.pdf' }),
+      mkExam('e3', 'ชุดกรอกตัวเลข', 'คณิตศาสตร์', { questionCount: 2, durationSeconds: 300, examType: 'fillblank-num', numDigits: 3, pdfUrl: 'https://x/e3.pdf' }),
+      mkExam('e4', 'ชุดโหมดยาก', 'คณิตศาสตร์', { questionCount: 2, durationSeconds: 300, pdfUrl: 'https://x/e4.pdf', hardPdfUrl: 'https://x/e4h.pdf' }),
+      mkExam('e5', 'ชุดบน Drive', 'คณิตศาสตร์', { questionCount: 1, durationSeconds: 300, pdfUrl: 'https://drive.google.com/file/d/abc/view' }),
+    ],
+    questions: {
+      e1: [qq('q1', 1, 'A'), qq('q2', 2, 'B'), qq('q3', 3, 'C', { page: 2 }), qq('q4', 4, 'D', { page: 2 }), qq('q5', 5, 'A', { page: 3 }), qq('q6', 6, 'B', { page: 3 })],
+      e3: [qq('n1', 1, '12'), qq('n2', 2, '345')],
+      e4: [qq('h1', 1, 'A', { hardAnswer: '12|1/2' }), qq('h2', 2, 'B', { hardAnswer: '7' })],
+      e5: [qq('d1', 1, 'C')],
+    },
+    members: [{ pin: '311257', name: 'ณนนท์' }],
+  });
+  async function newCtx(vp = { width: 1180, height: 820 }) {
+    const ctx = await browser.newContext({ viewport: vp });
+    await ctx.route('**/firebasejs/**', r => r.abort());
+    await ctx.addInitScript({ path: FAKE });
+    await ctx.addInitScript(({ st, id }) => { if (localStorage.getItem('__fakeFS') === null) localStorage.setItem('__fakeFS', JSON.stringify({ [id]: { _d: JSON.stringify(st), _ts: 1 } })); }, { st: qaStore(), id: NSL + 'mainStore' });
+    return ctx;
+  }
+  async function openAs(ctx, role, name, errs) {
+    const page = await ctx.newPage(); page.on('dialog', d => d.accept());
+    if (errs) page.on('pageerror', e => errs.push(e.message));
+    await page.goto(BASE + '/' + QA_FILE, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => typeof Store !== 'undefined' && Store._cloudLoaded === true, {}, { timeout: 8000 }).catch(() => {});
+    await page.evaluate(({ role, name }) => { sessionStorage.setItem('appSession', JSON.stringify({ role, name, ts: Date.now() })); document.getElementById('offlineBanner')?.remove(); MemeScore.show = (a, b, cb) => { if (cb) cb(); }; window.confirm = () => true; }, { role, name });
+    return page;
+  }
+  const take = async (page, params) => {
+    await page.evaluate((p) => navigate('take', p), params); await page.waitForTimeout(700);
+    if (await page.$('.takeOverlay button[data-val="good"]')) await page.click('.takeOverlay button[data-val="good"]');
+    await page.waitForTimeout(400);
+  };
+  const doc = (page, name = 'ณนนท์') => page.evaluate(([id]) => { const d = __fakeFS.get(id); return d ? JSON.parse(d._d) : null; }, [NSL + 'live_' + name]);
+  const pick = (page, i) => page.evaluate((i) => { [...document.querySelectorAll('#takeChoices .choice')][i].click(); }, i);
+  const nextQ = (page) => page.click('#takeNextBtn');
+  const errs = [];
+
+  // ── A) เครื่องลูก: badPick เฉพาะข้อที่ตอบผิด ──
+  {
+    const ctx = await newCtx();
+    const c = await openAs(ctx, 'student', 'ณนนท์', errs);
+    await take(c, { id: 'e1', takerName: 'ณนนท์' });
+    await pick(c, 0); await nextQ(c);              // ข้อ 1 ตอบ A (ถูก)
+    await pick(c, 0); await nextQ(c);              // ข้อ 2 ตอบ A (ผิด เฉลย B)
+    await pick(c, 2);                               // ข้อ 3 ตอบ C (ถูก)
+    await c.waitForTimeout(2300);
+    let d = await doc(c);
+    check('liveQA: เครื่องลูกส่ง badPick เฉพาะข้อที่ผิด ({2:"A"}) — ข้อถูกไม่ถูกส่ง ฟิลด์เดิมครบ (ok[1,3] bad[2])', d && JSON.stringify(d.badPick) === '{"2":"A"}' && JSON.stringify(d.ok) === '[1,3]' && JSON.stringify(d.bad) === '[2]' && d.state === 'active', JSON.stringify(d));
+    await c.evaluate(() => { [...document.querySelectorAll('#takeNums .numBtn')].find(b => b.textContent.trim() === '2').click(); });
+    await pick(c, 1); await c.waitForTimeout(2300);   // แก้ข้อ 2 เป็น B (ถูก)
+    d = await doc(c);
+    check('liveQA: แก้คำตอบข้อ 2 เป็นถูก → badPick ว่าง ({}) และ bad []', d && JSON.stringify(d.badPick) === '{}' && JSON.stringify(d.bad) === '[]', JSON.stringify(d));
+    await c.close();
+    // ชุดเติมตัวเลข: badPick เก็บค่าที่พิมพ์
+    const c2 = await openAs(ctx, 'student', 'Tester', errs);
+    await take(c2, { id: 'e3', takerName: 'Tester' });
+    await c2.evaluate(() => { _takeState.answers.n1 = '99'; _takeState.answers.n2 = '345'; }); await c2.waitForTimeout(2500);
+    const dn = await doc(c2, 'Tester');
+    check('liveQA: ชุดเติมตัวเลข — badPick = ค่าที่พิมพ์ผิด ({"1":"99"}) ข้อที่ถูกไม่อยู่', dn && JSON.stringify(dn.badPick) === '{"1":"99"}' && JSON.stringify(dn.ok) === '[2]', JSON.stringify(dn));
+    await ctx.close();
+  }
+
+  // ── B) ลูกกดออกก่อนส่ง → ค้างสถานะ exited / ไม่ตอบสักข้อ → ลบ / กลับมาทำต่อ → active ──
+  {
+    const ctx = await newCtx();
+    const c = await openAs(ctx, 'student', 'ณนนท์', errs);
+    await take(c, { id: 'e1', takerName: 'ณนนท์' });
+    await c.evaluate(() => document.getElementById('takeExitBtn').click()); await c.waitForTimeout(600);
+    check('liveQA: ออกทั้งที่ยังไม่ตอบสักข้อ → เอกสารสดถูกลบ (ไม่เหลือการ์ดว่าง)', !(await doc(c)), '');
+    await c.evaluate(() => localStorage.removeItem('nanont:takeResume:ณนนท์'));
+    await take(c, { id: 'e1', takerName: 'ณนนท์' });
+    await pick(c, 0); await nextQ(c); await pick(c, 0); await c.waitForTimeout(2300);   // ข้อ 1 ถูก, ข้อ 2 ผิด
+    const s0 = (await doc(c)).startedAt;
+    await c.evaluate(() => { __fakeFS.log.length = 0; });
+    await c.evaluate(() => document.getElementById('takeExitBtn').click()); await c.waitForTimeout(700);
+    const dx = await doc(c);
+    const dels = await c.evaluate(() => __fakeFS.log.filter(l => l.op === 'delete' && l.id.includes('_live_')).length);
+    check('liveQA: ออกหลังตอบแล้ว 2 ข้อ → ค้างเอกสาร state:exited + exitedAt + ข้อมูลล่าสุด (ok[1] bad[2] badPick{2:"A"} cur 2) และไม่มีการลบ', dx && dx.state === 'exited' && typeof dx.exitedAt === 'number' && JSON.stringify(dx.ok) === '[1]' && JSON.stringify(dx.bad) === '[2]' && JSON.stringify(dx.badPick) === '{"2":"A"}' && dx.cur === 2 && dels === 0, JSON.stringify({ dx, dels }));
+    // กลับมาทำต่อ (resume) → active เอง ไม่มี exitedAt
+    await c.evaluate(() => navigate('take', { id: 'e1', takerName: 'ณนนท์' })); await c.waitForTimeout(800);
+    await c.evaluate(() => [...document.querySelectorAll('#_resumeOverlay button')].find(b => /ทำต่อ/.test(b.textContent)).click()); await c.waitForTimeout(2300);
+    const dr = await doc(c);
+    check('liveQA: ลูกกลับมาทำต่อ → การ์ดกลับเป็น active (startedAt เดิม, ไม่มี exitedAt, คำตอบเดิมยังอยู่)', dr && dr.state === 'active' && dr.startedAt === s0 && !('exitedAt' in dr) && JSON.stringify(dr.ok) === '[1]', JSON.stringify(dr));
+    // เปลี่ยนหน้ากลางคัน (หลังตอบแล้ว) → exited เช่นกัน
+    await c.evaluate(() => navigate('home')); await c.waitForTimeout(700);
+    check('liveQA: เปลี่ยนไปหน้าอื่นกลางคัน (ตอบแล้ว) → exited ไม่ถูกลบ', (await doc(c)) && (await doc(c)).state === 'exited', '');
+    // ส่งข้อสอบ → done เหมือนเดิม (ไม่กลายเป็น exited)
+    await c.evaluate(() => localStorage.removeItem('nanont:takeResume:ณนนท์'));
+    await take(c, { id: 'e1', takerName: 'ณนนท์' });
+    await pick(c, 0); await c.waitForTimeout(600);
+    await c.evaluate(() => { window.confirm = () => true; }); await c.click('#takeSubmitBtn'); await c.waitForTimeout(500);
+    await c.evaluate(() => { document.querySelector('body > div[style*="fixed"] button[data-val="ok"]')?.click(); }); await c.waitForTimeout(300);
+    await c.evaluate(() => { document.querySelector('[data-n="1"]')?.click(); document.querySelector('#_predConfirm')?.click(); }); await c.waitForTimeout(1200);
+    check('liveQA: ส่งข้อสอบสำเร็จ → state done (ไม่ถูกทับเป็น exited ตอนออกจากหน้า)', (await doc(c)) && (await doc(c)).state === 'done', JSON.stringify((await doc(c)) && (await doc(c)).state));
+    await c.close();
+    // แก้จุดอ่อนออกกลางคัน (ตอบแล้ว 1 ข้อ) → exited + badPick
+    const w = await openAs(ctx, 'student', 'Tester', errs);
+    await w.evaluate(() => WeaknessTracker.updateWeaknessAfterSubmit({ examId: 'e1', examTitle: 'ชุดดูสด', examSubject: 'คณิตศาสตร์', takerName: 'Tester', perQuestion: [1, 2].map(n => ({ no: n, isCorrect: false, chosen: 'D', correct: n === 1 ? 'A' : 'B', tags: [], subTags: [], topic: '' })) }));
+    await w.evaluate(() => navigate('practice', { examId: 'e1' })); await w.waitForTimeout(900);
+    await w.evaluate(() => { [...document.querySelectorAll('#pracChoices .choice')][2].click(); document.getElementById('pracConfirmBtn').click(); });   // ข้อ 1 ตอบ C (ผิด เฉลย A)
+    await w.waitForTimeout(2300);
+    const dp = await doc(w, 'Tester');
+    check('liveQA: แก้จุดอ่อนตอบผิด → badPick {1:"C"}', dp && dp.mode === 'weakness' && JSON.stringify(dp.badPick) === '{"1":"C"}', JSON.stringify(dp));
+    await w.evaluate(() => document.getElementById('pracExitBtn').click()); await w.waitForTimeout(700);
+    const dpx = await doc(w, 'Tester');
+    check('liveQA: ออกจากแก้จุดอ่อนหลังตอบแล้ว 1 ข้อ → ค้าง exited', dpx && dpx.state === 'exited' && JSON.stringify(dpx.bad) === '[1]', JSON.stringify(dpx));
+    await ctx.close();
+  }
+
+  // ── C) ฝั่งพ่อ/ครู: การ์ด exited + ข้อที่ผิดลูกเลือกอะไร ──
+  {
+    const ctx = await newCtx();
+    const T = await openAs(ctx, 'teacher', 'Admin', errs);
+    const now = await T.evaluate(() => Date.now());
+    const mk = (name, over) => ({ v: 1, name, mode: 'timed', examId: 'e1', examTitle: 'ชุดดูสด', subject: 'คณิตศาสตร์', examType: 'mc', weighted: false, startedAt: now - 600e3, pauseOffset: 0, durSec: 900, quota: 0, cur: 3, nos: [1, 2, 3, 4, 5, 6], ans: [1, 2], ok: [1], bad: [2], badPick: { 2: 'A' }, nk: [], free: [], unsure: [], skipped: [], changes: 0, score: 1, scoreTotal: 6, qElapsed: {}, state: 'active', awaySince: null, ts: now - 3e3, ...over });
+    const put = (name, d) => T.evaluate(([id, d]) => __fakeFS.put(id, { _d: JSON.stringify(d), _ts: Date.now() }), [NSL + 'live_' + name, d]);
+    await put('ก_active', mk('ก_active'));
+    await put('ข_old', mk('ข_old', { bad: [3], ok: [1, 2], badPick: undefined, cur: 4 }));
+    await put('ค_exit', mk('ค_exit', { state: 'exited', startedAt: now - 900e3, exitedAt: now - 600e3, ts: now - 600e3, cur: 5, ans: [1, 2, 5], ok: [1, 5], bad: [2] }));
+    await put('ง_ancient', mk('ง_ancient', { state: 'exited', exitedAt: now - 25 * 3600e3, ts: now - 25 * 3600e3 }));
+    await put('จ_day', mk('จ_day', { state: 'exited', exitedAt: now - 23 * 3600e3, ts: now - 23 * 3600e3 }));
+    await T.evaluate(() => navigate('admin_live')); await T.waitForTimeout(800);
+    const card = (n) => T.evaluate((n) => { const c = document.querySelector(`#liveList [data-lv-card="${'127_0_0_1_live_' + n}"]`) || [...document.querySelectorAll('#liveList [data-lv-card]')].find(x => x.dataset.lvCard.endsWith('live_' + n)); return c ? { txt: c.innerText.replace(/\s+/g, ' '), status: c.dataset.status, del: !!c.querySelector('[data-lv-del]'), qa: (c.querySelector('[data-lv-qa]') || {}).disabled === false } : null; }, n);
+    const ca = await card('ก_active'), co = await card('ข_old'), cx = await card('ค_exit');
+    check('liveQA: การ์ดกำลังทำ — บล็อก "ข้อที่ผิด · ลูกเลือก" ขึ้น "ข้อ 2 เลือก ก ✗ · เฉลย ข" (A→ก, เฉลยจาก Store ฝั่งครู) + ปุ่ม โจทย์/เฉลย', ca && /ข้อที่ผิด · ลูกเลือก/.test(ca.txt) && /ข้อ 2 เลือก ก ✗ · เฉลย ข/.test(ca.txt) && ca.qa && !ca.del, ca && ca.txt.slice(0, 400));
+    check('liveQA: doc จากเครื่องลูกเวอร์ชันเก่า (ไม่มี badPick) → บอก "เครื่องลูกเป็นเวอร์ชันเก่า" ไม่ error', co && /เครื่องลูกเป็นเวอร์ชันเก่า/.test(co.txt), co && co.txt.slice(0, 300));
+    check('liveQA: การ์ดออกก่อนส่ง — chip "ออกก่อนส่ง · HH:MM" + หมายเหตุ + ปุ่มลบ + ใช้เวลา 05:00 (ตอนที่ออก) + ยังเห็น ข้อ 2 เลือก ก', cx && cx.status === 'exited' && /ออกก่อนส่ง · \d\d:\d\d/.test(cx.txt) && /ลูกกดออกจากข้อสอบก่อนส่ง/.test(cx.txt) && /05:00/.test(cx.txt) && /\(ตอนที่ออก\)/.test(cx.txt) && cx.del && /ข้อ 2 เลือก ก ✗/.test(cx.txt), cx && cx.txt.slice(0, 500));
+    const t1 = await T.evaluate(() => document.querySelector('#liveList [data-lv-card$="live_ค_exit"] [data-lv="el"]').textContent);
+    await T.waitForTimeout(2200);
+    const t2 = await T.evaluate(() => document.querySelector('#liveList [data-lv-card$="live_ค_exit"] [data-lv="el"]').textContent);
+    check('liveQA: เวลาของการ์ดออกก่อนส่ง "หยุดนิ่ง" (ไม่เดินตามนาฬิกาครู)', t1 === '05:00' && t2 === '05:00', t1 + ' → ' + t2);
+    const order = await T.evaluate(() => [...document.querySelectorAll('#liveList [data-lv-card]')].map(c => c.dataset.lvCard.split('live_')[1] + ':' + c.dataset.status).join());
+    check('liveQA: เรียงคนที่กำลังทำก่อน แล้วค่อยออกก่อนส่ง; ค้าง 23 ชม. ยังเห็น, เกิน 24 ชม. ซ่อน', /^(ก_active|ข_old)/.test(order) && order.indexOf('ค_exit') > order.indexOf('ก_active') && order.includes('จ_day') && !order.includes('ง_ancient'), order);
+    await T.evaluate(() => navigate('admin')); await T.waitForTimeout(700);
+    const chip = await T.evaluate(() => ({ t: document.getElementById('adminLiveChip').textContent, d: getComputedStyle(document.getElementById('adminLiveChip')).display }));
+    check('liveQA: แบนเนอร์/ชิป Admin นับเฉพาะคนที่กำลังทำ (2 คน) ไม่นับออกก่อนส่ง', chip.d !== 'none' && /^2 /.test(chip.t), JSON.stringify(chip));
+    await T.evaluate(() => navigate('admin_live')); await T.waitForTimeout(600);
+    await T.evaluate(() => document.querySelector('#liveList [data-lv-card$="live_ค_exit"] [data-lv-del]').click()); await T.waitForTimeout(500);
+    check('liveQA: กด "ลบรายการนี้" ที่การ์ดออกก่อนส่ง → การ์ดและเอกสารหาย', !(await T.evaluate(() => !!document.querySelector('#liveList [data-lv-card$="live_ค_exit"]'))) && !(await doc(T, 'ค_exit')), '');
+    // โหมดยาก + ชุดที่ไม่มีในเครื่อง
+    await put('ฉ_hard', mk('ฉ_hard', { examId: 'e4', examTitle: 'ชุดโหมดยาก', hard: true, examType: 'hard', nos: [1, 2], cur: 2, ans: [1], ok: [], bad: [1], badPick: { 1: 'NONE' }, score: 0, scoreTotal: 2 }));
+    await put('ช_gone', mk('ช_gone', { examId: 'zzz', examTitle: 'ชุดที่ถูกลบ', bad: [2], badPick: { 2: 'A' } }));
+    await T.waitForTimeout(700);
+    const ch = await card('ฉ_hard'), cg = await card('ช_gone');
+    check('liveQA: โหมดยาก — ข้อ 1 "เลือก ∅ ไม่มีคำตอบ ✗ · เฉลย 12 | 1/2" (ใช้ hardAnswer)', ch && /ข้อ 1 เลือก ∅ ไม่มีคำตอบ ✗ · เฉลย 12 \| 1\/2/.test(ch.txt), ch && ch.txt.slice(0, 400));
+    check('liveQA: ชุดที่ไม่มีในเครื่องนี้ — แสดงตัวเลือกที่เลือกได้ (ไม่มีเฉลย) ปุ่มโจทย์/เฉลยกดไม่ได้ ไม่ error', cg && /ข้อ 2 เลือก ก ✗/.test(cg.txt) && !/ข้อ 2 เลือก ก ✗ · เฉลย/.test(cg.txt) && !cg.qa, cg && cg.txt.slice(0, 300));
+    await ctx.close();
+  }
+
+  // ── D) แผงโจทย์/เฉลย ──
+  {
+    const ctx = await newCtx();
+    const T = await openAs(ctx, 'teacher', 'Admin', errs);
+    await T.evaluate(() => { window.__pdf = []; window.__create = 0; PdfViewer.create = () => { window.__create++; return { loadUrl: async (u, p) => { window.__pdf.push(['load', u, p]); }, setPage(p) { window.__pdf.push(['page', p]); }, destroy() { window.__pdf.push(['destroy']); } }; }; });
+    const now = await T.evaluate(() => Date.now());
+    const mk = (name, over) => ({ v: 1, name, mode: 'timed', examId: 'e1', examTitle: 'ชุดดูสด', subject: 'คณิตศาสตร์', examType: 'mc', weighted: false, startedAt: now - 120e3, pauseOffset: 0, durSec: 900, quota: 0, cur: 3, nos: [1, 2, 3, 4, 5, 6], ans: [1, 2], ok: [1], bad: [2], badPick: { 2: 'A' }, nk: [], free: [], unsure: [], skipped: [], changes: 0, score: 1, scoreTotal: 6, qElapsed: {}, state: 'active', awaySince: null, ts: Date.now(), ...over });
+    const put = (name, d) => T.evaluate(([id, d]) => __fakeFS.put(id, { _d: JSON.stringify(d), _ts: Date.now() }), [NSL + 'live_' + name, d]);
+    const side = () => T.evaluate(() => { const e = document.getElementById('lvQPside'); return e ? e.innerText.replace(/\s+/g, ' ') : null; });
+    const pdf = () => T.evaluate(() => JSON.stringify(window.__pdf));
+    await put('ก_live', mk('ก_live'));
+    await T.evaluate(() => navigate('admin_live')); await T.waitForTimeout(800);
+    await T.evaluate(() => document.querySelector('#liveList [data-lv-qa]').click()); await T.waitForTimeout(600);
+    let sd = await side();
+    check('liveQA: กด "โจทย์/เฉลย" → เปิดแผงเต็มจอ ตามข้อที่ลูกอยู่ (ข้อ 3, หน้า 2, เฉลย ค, ลูกกำลังทำข้อนี้) และโหลด PDF ของชุดที่หน้า 2', !!sd && /ข้อ 3/.test(sd) && /หน้า 2/.test(sd) && /เฉลย ค/.test(sd) && /กำลังทำข้อนี้/.test(sd) && (await pdf()).includes('["load","https://x/e1.pdf",2]'), sd + ' ' + (await pdf()));
+    const hd = await T.evaluate(() => ({ sub: document.getElementById('lvQPsub').textContent, follow: document.getElementById('lvQPfollow').checked, full: (() => { const r = document.getElementById('lvQP').getBoundingClientRect(); return r.width === innerWidth && r.height === innerHeight; })() }));
+    check('liveQA: หัวแผงบอกชื่อลูก/ชุด/สถานะ, สวิตช์ "ตามข้อที่ลูกอยู่" เปิดเป็นค่าเริ่ม, แผงเต็มจอ', /ก_live/.test(hd.sub) && /ชุดดูสด/.test(hd.sub) && /กำลังทำ/.test(hd.sub) && hd.follow && hd.full, JSON.stringify(hd));
+    await put('ก_live', mk('ก_live', { cur: 5, ans: [1, 2, 5], ok: [1, 5] })); await T.waitForTimeout(700);
+    sd = await side();
+    check('liveQA: ลูกไปข้อ 5 → แผงเปลี่ยนเป็นข้อ 5 (หน้า 3, เฉลย ก) และเลื่อน PDF ไปหน้า 3 เอง', /ข้อ 5/.test(sd) && /หน้า 3/.test(sd) && /เฉลย ก/.test(sd) && /ตอบถูก/.test(sd) && (await pdf()).includes('["page",3]'), sd + ' ' + (await pdf()));
+    await T.evaluate(() => { const c = document.getElementById('lvQPfollow'); c.checked = false; c.dispatchEvent(new Event('change')); });
+    const n0 = (JSON.parse(await pdf())).length;
+    await put('ก_live', mk('ก_live', { cur: 1, ans: [1, 2, 5], ok: [1, 5] })); await T.waitForTimeout(700);
+    sd = await side();
+    check('liveQA: ปิดสวิตช์ตามลูก → ลูกกลับไปข้อ 1 แผงยังอยู่ข้อ 5 ไม่ถูกดึงกลับ (PDF ไม่ถูกเลื่อน) และมีปุ่ม "ไปที่ข้อ 1"', /ข้อ 5/.test(sd) && /ไปที่ข้อ 1/.test(sd) && (JSON.parse(await pdf())).length === n0, sd);
+    await T.evaluate(() => document.querySelector('#lvQPside [data-qp-no="2"]').click()); await T.waitForTimeout(300);
+    sd = await side();
+    check('liveQA: กดเลขข้อ 2 → ข้อ 2: เฉลย ข · ลูกเลือก ก ✗ (A→ก) และ PDF ไปหน้า 1', /ข้อ 2/.test(sd) && /เฉลย ข/.test(sd) && /เลือก ก ✗/.test(sd) && (await pdf()).endsWith('["page",1]]'), sd + ' ' + (await pdf()));
+    await T.evaluate(() => document.querySelector('#lvQPside [data-qp-step="1"]').click()); await T.waitForTimeout(250);
+    check('liveQA: ปุ่ม "ข้อถัดไป ›" → ข้อ 3; ปุ่ม ‹ ที่ข้อแรกกดไม่ได้', /ข้อ 3/.test(await side()) && (await T.evaluate(() => { document.querySelector('#lvQPside [data-qp-no="1"]').click(); return document.querySelector('#lvQPside [data-qp-step="-1"]').disabled; })), '');
+    await T.evaluate(() => document.querySelector('#lvQPside [data-qp-no="4"]').click()); await T.waitForTimeout(250);   // ดูข้อ 4 (ลูกอยู่ข้อ 1) → ขึ้นปุ่ม "ไปที่ข้อ 1"
+    await T.evaluate(() => document.querySelector('#lvQPside [data-qp-jump]').click()); await T.waitForTimeout(300);
+    check('liveQA: กด "ไปที่ข้อ 1" → กลับไปตามลูก (ข้อ 1, สวิตช์เปิดอีกครั้ง)', /ข้อ 1/.test(await side()) && (await T.evaluate(() => document.getElementById('lvQPfollow').checked)), '');
+    await T.evaluate(() => LiveView.renderPage()); await T.waitForTimeout(200);
+    check('liveQA: การ์ดวาดใหม่ (สถานะเปลี่ยน/renderPage) → แผงยังเปิดอยู่', await T.evaluate(() => !!document.getElementById('lvQP')), '');
+    await T.keyboard.press('Escape'); await T.waitForTimeout(200);
+    check('liveQA: กด Esc → ปิดแผง + ทำลาย PDF viewer', !(await T.evaluate(() => !!document.getElementById('lvQP'))) && (await pdf()).includes('["destroy"]'), await pdf());
+    await T.evaluate(() => document.querySelector('#liveList [data-lv-qa]').click()); await T.waitForTimeout(400);
+    await T.evaluate(() => document.getElementById('lvQPclose').click()); await T.waitForTimeout(200);
+    check('liveQA: ปุ่ม "ปิด" ปิดแผง', !(await T.evaluate(() => !!document.getElementById('lvQP'))), '');
+    await T.evaluate(() => document.querySelector('#liveList [data-lv-qa]').click()); await T.waitForTimeout(400);
+    await T.evaluate(() => navigate('admin')); await T.waitForTimeout(400);
+    check('liveQA: ออกจากหน้าดูสดขณะแผงเปิด → แผงถูกปิดเอง', !(await T.evaluate(() => !!document.getElementById('lvQP'))), '');
+    // ลูกส่งข้อสอบ/ถูกลบรายการขณะแผงเปิด → ปิดแผง ไม่ error
+    await T.evaluate(() => navigate('admin_live')); await T.waitForTimeout(500);
+    await T.evaluate(() => document.querySelector('#liveList [data-lv-qa]').click()); await T.waitForTimeout(400);
+    await T.evaluate((id) => __fakeFS.del(id), NSL + 'live_ก_live'); await T.waitForTimeout(800);
+    check('liveQA: รายการสดถูกลบขณะแผงเปิด → แผงปิดเอง ไม่ error', !(await T.evaluate(() => !!document.getElementById('lvQP'))), '');
+    // โหมดยาก: ใช้ PDF ฉบับซ่อนตัวเลือก + เฉลย hardAnswer
+    await put('ข_hard', mk('ข_hard', { examId: 'e4', examTitle: 'ชุดโหมดยาก', hard: true, examType: 'hard', nos: [1, 2], cur: 1, ans: [], ok: [], bad: [], badPick: {}, score: 0, scoreTotal: 2 }));
+    await T.waitForTimeout(700);
+    await T.evaluate(() => { window.__pdf.length = 0; document.querySelector('#liveList [data-lv-qa]').click(); }); await T.waitForTimeout(600);
+    sd = await side();
+    check('liveQA: โหมดยาก → แผงโหลด PDF ฉบับโหมดยาก (e4h.pdf) และเฉลยเป็น hardAnswer "12 | 1/2"', /เฉลย 12 \| 1\/2/.test(sd) && (await pdf()).includes('https://x/e4h.pdf'), sd + ' ' + (await pdf()));
+    await T.evaluate(() => document.getElementById('lvQPclose').click());
+    // ไฟล์โจทย์บน Google Drive → ลิงก์เปิดแท็บใหม่ ไม่สร้าง viewer
+    await put('ค_drive', mk('ค_drive', { examId: 'e5', examTitle: 'ชุดบน Drive', nos: [1], cur: 1, ans: [], ok: [], bad: [], badPick: {}, score: 0, scoreTotal: 1 }));
+    await T.waitForTimeout(700);
+    const created0 = await T.evaluate(() => window.__create);
+    await T.evaluate(() => { [...document.querySelectorAll('#liveList [data-lv-card]')].find(c => c.dataset.lvCard.endsWith('live_ค_drive')).querySelector('[data-lv-qa]').click(); }); await T.waitForTimeout(500);
+    const dv = await T.evaluate(() => ({ link: (document.querySelector('#lvQP .lvQPmsg a') || {}).href || '', created: window.__create }));
+    check('liveQA: ไฟล์โจทย์บน Google Drive → ปุ่มเปิดในแท็บใหม่ (ไม่สร้าง PDF viewer)', /drive\.google\.com/.test(dv.link) && dv.created === created0, JSON.stringify(dv));
+    await T.evaluate(() => document.getElementById('lvQPclose').click());
+    await ctx.close();
+  }
+
+  // ── E) มือถือ 390 ──
+  {
+    const ctx = await newCtx({ width: 390, height: 844 });
+    const T = await openAs(ctx, 'teacher', 'Admin', errs);
+    await T.evaluate(() => { PdfViewer.create = () => ({ loadUrl: async () => {}, setPage() {}, destroy() {} }); });
+    const now = await T.evaluate(() => Date.now());
+    await T.evaluate(([id, d]) => __fakeFS.put(id, { _d: JSON.stringify(d), _ts: Date.now() }), [NSL + 'live_ก_m', { v: 1, name: 'ก_m', mode: 'timed', examId: 'e1', examTitle: 'ชุดดูสด', subject: 'คณิตศาสตร์', examType: 'mc', weighted: false, startedAt: now - 120e3, pauseOffset: 0, durSec: 900, quota: 0, cur: 3, nos: Array.from({ length: 50 }, (_, i) => i + 1), ans: [1, 2], ok: [1], bad: [2], badPick: { 2: 'A' }, nk: [], free: [], unsure: [], skipped: [], changes: 0, score: 1, scoreTotal: 50, qElapsed: {}, state: 'active', awaySince: null, ts: now }]);
+    await T.evaluate(() => navigate('admin_live')); await T.waitForTimeout(800);
+    await T.evaluate(() => document.querySelector('#liveList [data-lv-qa]').click()); await T.waitForTimeout(600);
+    const m = await T.evaluate(() => { const p = document.querySelector('#lvQP .lvQPpdf').getBoundingClientRect(), s = document.getElementById('lvQPside').getBoundingClientRect(); return { sw: document.documentElement.scrollWidth, pdfBottom: Math.round(p.bottom), sideTop: Math.round(s.top), sideBottom: Math.round(s.bottom), ih: innerHeight, closeVisible: (() => { const b = document.getElementById('lvQPclose').getBoundingClientRect(); return b.top >= 0 && b.right <= innerWidth; })() }; });
+    check('liveQA: มือถือ 390 — แผงไม่ล้นแนวนอน, PDF อยู่บน ข้อมูลอยู่ล่าง (เลื่อนได้), ปุ่มปิดมองเห็น', m.sw <= 390 && m.pdfBottom <= m.sideTop + 1 && m.sideBottom <= m.ih + 1 && m.closeVisible, JSON.stringify(m));
+    await ctx.close();
+  }
+  check('liveQA: ไม่มี error ในหน้า', errs.length === 0, JSON.stringify(errs));
 }
 
 await browser.close();
