@@ -6784,7 +6784,7 @@ currentSection = 'statsSummary';
 // ─────────────────────────────────────────────────────────────────
 currentSection = 'liveQA';
 {
-  const QA_FILE = 'index.html';
+  const QA_FILE = 'index_preview.html';
   const NSL = '127_0_0_1_';
   const FAKE = new URL('./fake-firestore.js', import.meta.url).pathname;
   const qq = (id, no, correct, extra = {}) => ({ id, no, number: no, page: 1, correct, choices: { A: 'a', B: 'b', C: 'c', D: 'd' }, ...extra });
@@ -7002,6 +7002,48 @@ currentSection = 'liveQA';
     await T.evaluate(() => { [...document.querySelectorAll('#liveList [data-lv-card]')].find(c => c.dataset.lvCard.endsWith('live_ค_drive')).querySelector('[data-lv-qa]').click(); }); await T.waitForTimeout(500);
     const dv = await T.evaluate(() => ({ link: (document.querySelector('#lvQP .lvQPmsg a') || {}).href || '', created: window.__create }));
     check('liveQA: ไฟล์โจทย์บน Google Drive → ปุ่มเปิดในแท็บใหม่ (ไม่สร้าง PDF viewer)', /drive\.google\.com/.test(dv.link) && dv.created === created0, JSON.stringify(dv));
+    await T.evaluate(() => document.getElementById('lvQPclose').click());
+    await ctx.close();
+  }
+
+  // ── D2) แผงโจทย์/เฉลย: ลูกเปลี่ยนชุด + race ตอนโหลด PDF (v48.98p) ──
+  {
+    const ctx = await newCtx();
+    const T = await openAs(ctx, 'teacher', 'Admin', errs);
+    const now = await T.evaluate(() => Date.now());
+    const mk = (name, over) => ({ v: 1, name, mode: 'timed', examId: 'e1', examTitle: 'ชุดดูสด', subject: 'คณิตศาสตร์', examType: 'mc', weighted: false, startedAt: now - 120e3, pauseOffset: 0, durSec: 900, quota: 0, cur: 3, nos: [1, 2, 3, 4, 5, 6], ans: [1, 2], ok: [1], bad: [2], badPick: { 2: 'A' }, nk: [], free: [], unsure: [], skipped: [], changes: 0, score: 1, scoreTotal: 6, qElapsed: {}, state: 'active', awaySince: null, ts: Date.now(), ...over });
+    const put = (name, d) => T.evaluate(([id, d]) => __fakeFS.put(id, { _d: JSON.stringify(d), _ts: Date.now() }), [NSL + 'live_' + name, d]);
+    const side = () => T.evaluate(() => { const e = document.getElementById('lvQPside'); return e ? e.innerText.replace(/\s+/g, ' ') : null; });
+    // stub แบบจริง: setPage ก่อนโหลดเสร็จ = ไม่ทำอะไร, โหลดเสร็จเลื่อนไปหน้าที่ส่งตอนเริ่มโหลด
+    await T.evaluate(() => {
+      window.__v = []; window.__create = 0;
+      PdfViewer.create = () => { const v = { id: window.__create++, url: null, eff: null, loaded: false, destroyed: false };
+        window.__v.push(v);
+        return { loadUrl: async (u, p) => { v.url = u; v.eff = p; await new Promise(r => setTimeout(r, 500)); v.loaded = true; }, setPage(p) { if (v.loaded) v.eff = p; }, destroy() { v.destroyed = true; } }; };
+    });
+    await put('ก_race', mk('ก_race', { cur: 1 }));
+    await T.evaluate(() => navigate('admin_live')); await T.waitForTimeout(800);
+    await T.evaluate(() => document.querySelector('#liveList [data-lv-qa]').click()); await T.waitForTimeout(150);
+    await put('ก_race', mk('ก_race', { cur: 5, ans: [1, 2, 5], ok: [1, 5] })); await T.waitForTimeout(300);   // ลูกเลื่อนข้อระหว่าง PDF กำลังโหลด
+    await T.waitForTimeout(900);
+    let v = await T.evaluate(() => window.__v.map(x => ({ url: x.url, eff: x.eff, loaded: x.loaded, destroyed: x.destroyed })));
+    check('liveQA: ลูกเลื่อนไปข้อ 5 ระหว่าง PDF ยังโหลดไม่เสร็จ → โหลดเสร็จแล้ว PDF อยู่หน้า 3 (ไม่ค้างหน้าเดิม)', v.length === 1 && v[0].loaded && v[0].eff === 3, JSON.stringify(v));
+    // ลูกเปลี่ยนไปทำชุดอื่น (doc เดิมถูกเขียนทับ) ขณะแผงเปิด → โหลด PDF ของชุดใหม่ + เฉลยชุดใหม่
+    await put('ก_race', mk('ก_race', { examId: 'e4', examTitle: 'ชุดโหมดยาก', hard: true, examType: 'hard', nos: [1, 2], cur: 1, ans: [], ok: [], bad: [], badPick: {}, score: 0, scoreTotal: 2 }));
+    await T.waitForTimeout(1300);
+    v = await T.evaluate(() => window.__v.map(x => ({ url: x.url, eff: x.eff, loaded: x.loaded, destroyed: x.destroyed })));
+    const sd = await side();
+    check('liveQA: ลูกเปลี่ยนไปชุดอื่นขณะแผงเปิด → ทำลาย viewer เก่า + โหลด PDF ชุดใหม่ (e4h.pdf) + เฉลยเป็นของชุดใหม่', v.length === 2 && v[0].destroyed && v[1].url === 'https://x/e4h.pdf' && v[1].loaded && /เฉลย 12 \| 1\/2/.test(sd) && (await T.evaluate(() => document.querySelectorAll('#lvQP #lvQPviewer').length)) === 1, JSON.stringify(v) + ' ' + sd);
+    await T.evaluate(() => document.getElementById('lvQPclose').click());
+    // ปิดแผงของคนแรกระหว่างรอไฟล์ localpdf แล้วเปิดของคนที่สองทันที → ต้องมี viewer ตัวเดียวเท่านั้น
+    await T.evaluate(() => { const ex = Store.load().exams.find(e => e.id === 'e1'); ex.pdfUrl = 'localpdf:slow'; PdfDB.get = () => new Promise(r => setTimeout(() => r(new Blob(['x'])), 400)); window.__v.length = 0; window.__create = 0; });
+    await put('ข_race', mk('ข_race')); await put('ก_race', mk('ก_race')); await T.waitForTimeout(700);
+    await T.evaluate(() => { document.querySelector('#liveList [data-lv-card$="live_ก_race"] [data-lv-qa]').click(); });
+    await T.waitForTimeout(100);
+    await T.evaluate(() => { document.getElementById('lvQPclose').click(); document.querySelector('#liveList [data-lv-card$="live_ข_race"] [data-lv-qa]').click(); });
+    await T.waitForTimeout(1500);
+    v = await T.evaluate(() => ({ n: window.__v.length, alive: window.__v.filter(x => !x.destroyed).length }));
+    check('liveQA: ปิดแผงคนแรกระหว่างโหลดไฟล์ แล้วเปิดคนที่สองทันที → สร้าง PDF viewer แค่ตัวเดียว (ไม่ซ้อนสองตัว)', v.n === 1 && v.alive === 1, JSON.stringify(v));
     await T.evaluate(() => document.getElementById('lvQPclose').click());
     await ctx.close();
   }
