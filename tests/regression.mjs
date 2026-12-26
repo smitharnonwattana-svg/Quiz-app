@@ -7069,7 +7069,7 @@ currentSection = 'liveQA';
 // ─────────────────────────────────────────────────────────────────
 currentSection = 'learn';
 {
-  const LEARN_FILE = 'index.html';
+  const LEARN_FILE = 'index_preview.html';
   const NSL = '127_0_0_1_';
   const FAKE = new URL('./fake-firestore.js', import.meta.url).pathname;
   const errs = [];
@@ -7114,6 +7114,42 @@ currentSection = 'learn';
       await page.evaluate(() => { LEARN_LESSONS.length = 0; navigate('learn'); }); await page.waitForTimeout(300);
       check('learn: ทะเบียนว่าง → ข้อความ "ยังไม่มีบทเรียน"', /ยังไม่มีบทเรียน/.test(await page.evaluate(() => document.getElementById('learnList').textContent)), '');
     }
+    await ctx.close();
+  }
+  // v48.101p: back/forward, ซิงก์ซ้ำกลางบท, เน็ตหลุด/โหลดช้า
+  {
+    const { ctx, page } = await open('student', 'ณนนท์');
+    const missing = await page.evaluate(() => [...document.querySelectorAll('div.page')].map(e => e.id.replace('page-', '')).filter(id => !_KNOWN_PAGES.has(id)));
+    check('learn: ทุกหน้าในแอปอยู่ในรายชื่อที่ปุ่ม back/forward รู้จัก (_KNOWN_PAGES)', missing.length === 0, JSON.stringify(missing));
+    await page.evaluate(() => navigate('home')); await page.waitForTimeout(300);
+    await page.evaluate(() => navigate('learn')); await page.waitForTimeout(200);
+    await page.evaluate(() => navigate('learn_view', { id: 'cell' })); await page.waitForSelector('#learnFrame');
+    await page.goBack().catch(() => {}); await page.waitForTimeout(400);
+    const b1 = await active(page), fb = await page.evaluate(() => !!document.getElementById('learnFrame'));
+    await page.goForward().catch(() => {}); await page.waitForTimeout(600);
+    const b2 = await active(page), ff = await page.evaluate(() => !!document.getElementById('learnFrame'));
+    check('learn: ปุ่ม back ของเบราว์เซอร์จากบทเรียน → หน้ารายการ (ไม่เด้งไปหน้าแรก), forward → กลับเข้าบท', b1 === 'page-learn' && !fb && b2 === 'page-learn_view' && ff, JSON.stringify([b1, fb, b2, ff]));
+    const lesson = () => page.frames().find(f => /learn\/cell\.html$/.test(f.url()));
+    await page.waitForTimeout(800);
+    await lesson().evaluate(() => { document.getElementById('start').click(); document.getElementById('next').click(); });
+    const c1 = await lesson().evaluate(() => document.getElementById('crumb').textContent);
+    await page.evaluate(() => Store.syncFromCloud()); await page.waitForTimeout(900);
+    const c2 = await lesson().evaluate(() => document.getElementById('crumb').textContent);
+    check('learn: ซิงก์จาก cloud กลางบท → ทัวร์อยู่จุดเดิม ไม่เริ่มใหม่', /จุดที่ 2 /.test(c1) && c2 === c1, JSON.stringify([c1, c2]));
+    await page.evaluate(() => navigate('learn'));
+    await ctx.route('**/learn/cell.html*', r => r.abort());
+    await page.evaluate(() => navigate('learn_view', { id: 'cell' })); await page.waitForTimeout(500);
+    const off = await page.evaluate(() => ({ t: document.getElementById('learnMsg').innerText, f: !!document.getElementById('learnFrame') }));
+    await ctx.unroute('**/learn/cell.html*');
+    await page.click('#learnMsg button').catch(() => {}); await page.waitForTimeout(700);
+    const on = await page.evaluate(() => ({ t: document.getElementById('learnMsg').innerText, f: document.querySelectorAll('#page-learn_view iframe').length }));
+    check('learn: เน็ตหลุด → บอก "โหลดบทเรียนไม่ได้" พร้อมปุ่มลองใหม่ (ไม่ใช่จอขาว); เน็ตกลับมากดแล้วเปิดได้', /โหลดบทเรียนไม่ได้/.test(off.t) && !off.f && on.t === '' && on.f === 1, JSON.stringify([off, on]));
+    await page.evaluate(() => navigate('learn'));
+    await ctx.route('**/learn/cell.html*', async r => { await new Promise(x => setTimeout(x, 700)); await r.continue().catch(() => {}); });
+    await page.evaluate(() => navigate('learn_view', { id: 'cell' })); await page.waitForTimeout(150);
+    const load = await page.evaluate(() => document.getElementById('learnMsg').innerText);
+    await page.evaluate(() => navigate('home')); await page.waitForTimeout(1100);
+    check('learn: เน็ตช้า → ขึ้น "กำลังโหลดบทเรียน", ออกก่อนโหลดเสร็จ → ไม่มีกรอบโผล่มาทีหลัง', /กำลังโหลดบทเรียน/.test(load) && !(await page.evaluate(() => !!document.getElementById('learnFrame'))), load);
     await ctx.close();
   }
   // ยังไม่ล็อกอิน → ถูกส่งไปหน้า login

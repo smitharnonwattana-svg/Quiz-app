@@ -31,7 +31,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <!-- APP_VERSION: v48.100p -->
+  <!-- APP_VERSION: v48.101p -->
   <style>
     :root{--border:#e5e7eb;--muted:#6b7280;--bg:#f9fafb;--black:#111827;--ok:#16a34a;--warn:#f59e0b;}
     *{box-sizing:border-box;}
@@ -1068,6 +1068,8 @@
     #page-learn_view.active{ display:flex; flex-direction:column; overflow:hidden; }
     .learnViewBar{ flex:0 0 auto; display:flex; align-items:center; gap:12px; padding:6px 16px; border-bottom:1px solid var(--border); background:#fff; }
     .learnViewBar .t{ font-weight:800; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    #learnMsg{ flex:1 1 auto; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:24px; text-align:center; color:var(--muted,#6b7280); }
+    #learnMsg:empty{ display:none; }
     #learnFrame{ flex:1 1 auto; min-height:0; width:100%; border:0; display:block; background:#fff; }
     #page-rewards .reward-back-btn, #page-admin_rewards .reward-back-btn {
       display: flex; align-items: center; gap: 2px;
@@ -1684,7 +1686,7 @@
           <button class="iPadBtn iPadBtnGhost" onclick="numpadBack()">⌫</button>
         </div>
       </div>
-      <div style="text-align:right;margin-top:10px;font-size:11px;color:#6E6E73;opacity:0.5;">v48.100p</div>
+      <div style="text-align:right;margin-top:10px;font-size:11px;color:#6E6E73;opacity:0.5;">v48.101p</div>
     </div>
   </div>
 </div>
@@ -2472,6 +2474,7 @@
     </button>
     <div class="t" id="learnViewTitle"></div>
   </div>
+  <div id="learnMsg" role="status"></div>
 </div>
 
 <!-- ===================== PAGE: REWARDS (Gamification G4) ===================== -->
@@ -12457,20 +12460,42 @@ function initLearn() {
       <span class="home-row-chevron">${_icon(_ICONS.chevronRight, 18)}</span></button>`).join('');
   el.querySelectorAll('[data-learn]').forEach(b => b.addEventListener('click', () => navigate('learn_view', { id: b.dataset.learn })));
 }
+let _learnReq = 0; // เลขรอบการเปิดบท — ออก/เปลี่ยนบทระหว่างโหลดแล้วรอบเก่าต้องไม่สร้างกรอบ
 function initLearnView(id) {
   const l = LEARN_LESSONS.find(x => x.id === id);
   if (!l) { navigate('learn'); try { toast('ไม่พบบทเรียนนี้'); } catch (e) {} return; }
-  document.getElementById('learnViewTitle').textContent = l.title;
+  const cur = document.getElementById('learnFrame');
+  if (cur && cur.dataset.lesson === id) return; // v48.101p: หน้าเดิมถูกเปิดซ้ำ (ซิงก์จาก cloud) → คงบทที่เล่นค้างไว้ ไม่เริ่มใหม่
   learnViewLeave();
-  // v48.100p: สร้างกรอบตอนเปิดบท/ถอดตอนออก — ไม่มี iframe ค้างในหน้าอื่น และไม่เพิ่ม history (ปัดกลับแล้วไม่ไปเลื่อนใน iframe)
+  document.getElementById('learnViewTitle').textContent = l.title;
+  _learnOpen(l, _learnReq);
+}
+// v48.101p: เช็คว่าโหลดไฟล์ได้ก่อนสร้างกรอบ — iframe บอกไม่ได้ว่าโหลดพลาด (เน็ตหลุด = จอขาวเปล่า)
+async function _learnOpen(l, req) {
+  const msg = document.getElementById('learnMsg');
+  msg.textContent = 'กำลังโหลดบทเรียน…';
+  if (location.protocol !== 'file:') {
+    let ok = false;
+    try { ok = (await fetch(l.src)).ok; } catch (e) {}
+    if (req !== _learnReq) return;
+    if (!ok) {
+      msg.innerHTML = '<div style="font-weight:800;color:#111827;">โหลดบทเรียนไม่ได้</div><div>เช็คอินเทอร์เน็ตแล้วลองใหม่</div><button type="button" class="btn btnPrimary">ลองใหม่</button>';
+      msg.querySelector('button').addEventListener('click', () => initLearnView(l.id));
+      return;
+    }
+  }
+  msg.textContent = '';
+  // สร้างกรอบตอนเปิดบท/ถอดตอนออก — ไม่มี iframe ค้างในหน้าอื่น และไม่เพิ่ม history (ปัดกลับแล้วไม่ไปเลื่อนใน iframe)
   const f = document.createElement('iframe');
   f.id = 'learnFrame';
+  f.dataset.lesson = l.id;
   f.title = 'บทเรียน: ' + l.title;
   f.setAttribute('sandbox', 'allow-scripts');
   f.src = l.src;
   document.getElementById('page-learn_view').appendChild(f);
 }
 function learnViewLeave() {
+  _learnReq++;
   const f = document.getElementById('learnFrame'); if (f) f.remove();
 }
 
@@ -15941,6 +15966,7 @@ navigate = window.navigate;
 // เปลี่ยน state ภายใน document เดิมแทน ไม่มี reload เกิดขึ้นเลยโดยโครงสร้าง
 const _KNOWN_PAGES = new Set([
   'login','home','exams','exam','take','practice','review','stats','rewards',
+  'learn','learn_view', // v48.101p: เดิมตกหล่น — กด back จากบทเรียนแล้วเด้งไปหน้าแรก
   'entrance_stats','entrance_program','entrance_year','entrance_compare',
   'admin','admin_new','admin_editor','admin_benchmark','admin_exams',
   'admin_memes','admin_members','admin_rewards','admin_backup','admin_live'
@@ -18698,7 +18724,7 @@ function initEntranceCompare(params) {
 </style>
 <script>
 (function(){
-  const CURRENT_VERSION = 'v48.100p';
+  const CURRENT_VERSION = 'v48.101p';
   const CHECK_INTERVAL = 5 * 60 * 1000; // check every 5 minutes
   let _prompted = false;
 
