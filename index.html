@@ -31,7 +31,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <!-- APP_VERSION: v48.81 -->
+  <!-- APP_VERSION: v48.82 -->
   <style>
     :root{--border:#e5e7eb;--muted:#6b7280;--bg:#f9fafb;--black:#111827;--ok:#16a34a;--warn:#f59e0b;}
     *{box-sizing:border-box;}
@@ -1056,6 +1056,7 @@
     .learnBadge{ flex:0 0 44px; height:44px; border-radius:12px; display:flex; align-items:center; justify-content:center; color:#fff; }
     #page-learn_view.active{ display:flex; flex-direction:column; overflow:hidden; }
     .learnViewBar{ flex:0 0 auto; display:flex; align-items:center; gap:12px; padding:6px 16px; border-bottom:1px solid var(--border); background:#fff; }
+    body.isOffline .learnViewBar{ padding-top:44px; } /* v48.82: หลบแถบ Offline (สูง ~37px) ไม่ให้ทับปุ่มกลับ */
     .learnViewBar .t{ font-weight:800; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     #learnMsg{ flex:1 1 auto; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:24px; text-align:center; color:var(--muted,#6b7280); }
     #learnMsg:empty{ display:none; }
@@ -1656,7 +1657,7 @@
           <button class="iPadBtn iPadBtnGhost" onclick="numpadBack()">⌫</button>
         </div>
       </div>
-      <div style="text-align:right;margin-top:10px;font-size:11px;color:#6E6E73;opacity:0.5;">v48.81</div>
+      <div style="text-align:right;margin-top:10px;font-size:11px;color:#6E6E73;opacity:0.5;">v48.82</div>
     </div>
   </div>
 </div>
@@ -12403,7 +12404,12 @@ function showTierReward(emoji, label, ptsText, rewardName) {
 // เพิ่มบทใหม่ = วางไฟล์ไว้ใน learn/ แล้วเพิ่ม 1 บรรทัดในอาร์เรย์นี้ (ไม่ต้องแก้หน้า/เมนู)
 // ไฟล์บทเรียนเป็นเนื้อหา (เหมือน PDF/รูป) ไม่ใช่ JS/CSS ของแอป — เปิดใน iframe sandbox ไม่เข้าถึง storage/ข้อมูลของแอป
 const LEARN_LESSONS = [
-  { id: 'cell', title: 'ผ่าดูข้างในเซลล์', subject: 'วิทยาศาสตร์', desc: 'โมเดล 3 มิติของเซลล์สัตว์ หมุน ซูม ผ่า ดูทีละส่วน แล้วลองทำควิซ', src: './learn/cell.html', color: '#0B8457' },
+  { id: 'cell', title: 'เซลล์พืชและเซลล์สัตว์', subject: 'วิทยาศาสตร์', desc: 'เทียบเซลล์พืชกับสัตว์ เซลล์เต่ง/เหี่ยว โมเดล 3 มิติ และโจทย์แนวสอบ', src: './learn/cells.html', color: '#0B8457' },
+  { id: 'body', title: 'ระบบร่างกาย', subject: 'วิทยาศาสตร์', desc: 'ย่อยอาหาร หัวใจและเลือด หายใจ ไต ทายอวัยวะ และโจทย์แนวสอบ', src: './learn/body.html', color: '#B4233C' },
+  { id: 'elements', title: 'ฝึกจำตารางธาตุ', subject: 'วิทยาศาสตร์', desc: 'จำธาตุทีละด่าน เติมช่องหาย จับคู่ชื่อกับสัญลักษณ์ และแยกกลุ่มสาร', src: './learn/elements.html', color: '#6D3FC0' },
+  { id: 'float', title: 'ลอยหรือจม', subject: 'วิทยาศาสตร์', desc: 'ปรับมวล ปริมาตร และของเหลว ดินน้ำมันกับเรือ จมลึกเท่าไร และโจทย์แนวสอบ', src: './learn/float.html', color: '#0B6FA4' },
+  { id: 'circuit', title: 'ลองต่อวงจรไฟฟ้า', subject: 'วิทยาศาสตร์', desc: 'ต่อถ่าน หลอด สวิตช์ แล้วดูกระแสไหล ทายก่อนดู และต่อตามโจทย์', src: './learn/circuit.html', color: '#A65300' },
+  { id: 'moon', title: 'โลก ดวงจันทร์ ดวงอาทิตย์', subject: 'วิทยาศาสตร์', desc: 'ข้างขึ้นข้างแรม อุปราคา น้ำขึ้นน้ำลง ฤดูกาล และโจทย์แนวสอบ', src: './learn/moon.html', color: '#33468F' },
 ];
 function initLearn() {
   const el = document.getElementById('learnList'); if (!el) return;
@@ -12424,15 +12430,39 @@ function initLearnView(id) {
   document.getElementById('learnViewTitle').textContent = l.title;
   _learnOpen(l, _learnReq);
 }
+// v48.82: จำความคืบหน้าของบทเรียนไว้ในเครื่อง แยกตามบท+ชื่อผู้ใช้
+// กรอบยัง sandbox (บทเรียนแตะข้อมูลแอปไม่ได้) → ใส่ localStorage จำลองให้ แล้วบทเรียนส่งค่ากลับมาให้แอปเก็บแทน
+const _learnKey = (id) => 'nanont:learn:' + (Auth.getName() || '') + ':' + id;
+function _learnSaved(key) {
+  try {
+    const d = JSON.parse(localStorage.getItem(key));
+    if (d && typeof d === 'object' && Object.values(d).every(v => typeof v === 'string')) return d;
+  } catch (e) {}
+  return {};
+}
+function _learnDoc(html, saved) {
+  const sc = `<script>(()=>{const d=Object.assign(Object.create(null),${JSON.stringify(saved).replace(/</g, '\\u003c')}),say=()=>parent.postMessage({learnSave:{...d}},'*');`
+    + `try{Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem:k=>k in d?d[k]:null,setItem(k,v){d[k]=String(v);say()},removeItem(k){delete d[k];say()}}})}catch(e){}})()<\/script>`;
+  return html.replace(/<head(\s[^>]*)?>/i, m => m + sc);
+}
+window.addEventListener('message', (e) => {
+  const f = document.getElementById('learnFrame');
+  if (!f || e.source !== f.contentWindow) return;
+  const d = e.data && e.data.learnSave;
+  if (!d || typeof d !== 'object' || !Object.values(d).every(v => typeof v === 'string')) return;
+  const s = JSON.stringify(d);
+  if (s.length > 200000) return;
+  try { localStorage.setItem(f.dataset.key, s); } catch (err) {} // ที่เก็บเต็ม → เล่นต่อได้ แค่ไม่จำ
+});
 // v48.81: เช็คว่าโหลดไฟล์ได้ก่อนสร้างกรอบ — iframe บอกไม่ได้ว่าโหลดพลาด (เน็ตหลุด = จอขาวเปล่า)
 async function _learnOpen(l, req) {
   const msg = document.getElementById('learnMsg');
   msg.textContent = 'กำลังโหลดบทเรียน…';
+  let html = '';
   if (location.protocol !== 'file:') {
-    let ok = false;
-    try { ok = (await fetch(l.src)).ok; } catch (e) {}
+    try { const r = await fetch(l.src); if (r.ok) html = await r.text(); } catch (e) {}
     if (req !== _learnReq) return;
-    if (!ok) {
+    if (!html) {
       msg.innerHTML = '<div style="font-weight:800;color:#111827;">โหลดบทเรียนไม่ได้</div><div>เช็คอินเทอร์เน็ตแล้วลองใหม่</div><button type="button" class="btn btnPrimary">ลองใหม่</button>';
       msg.querySelector('button').addEventListener('click', () => initLearnView(l.id));
       return;
@@ -12445,7 +12475,8 @@ async function _learnOpen(l, req) {
   f.dataset.lesson = l.id;
   f.title = 'บทเรียน: ' + l.title;
   f.setAttribute('sandbox', 'allow-scripts');
-  f.src = l.src;
+  f.dataset.key = _learnKey(l.id);
+  if (html) f.srcdoc = _learnDoc(html, _learnSaved(f.dataset.key)); else f.src = l.src; // file: เปิดตรงๆ (ไม่จำ)
   document.getElementById('page-learn_view').appendChild(f);
 }
 function learnViewLeave() {
@@ -18724,7 +18755,7 @@ function initEntranceCompare(params) {
 </style>
 <script>
 (function(){
-  const CURRENT_VERSION = 'v48.81';
+  const CURRENT_VERSION = 'v48.82';
   const CHECK_INTERVAL = 5 * 60 * 1000; // check every 5 minutes
   let _prompted = false;
   // v48.44: PWA ติดตั้งจากไอคอนโฮมสกรีน (manifest start_url ตายตัว "/Quiz-app/") —
