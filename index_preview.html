@@ -31,7 +31,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <!-- APP_VERSION: v48.99p -->
+  <!-- APP_VERSION: v48.100p -->
   <style>
     :root{--border:#e5e7eb;--muted:#6b7280;--bg:#f9fafb;--black:#111827;--ok:#16a34a;--warn:#f59e0b;}
     *{box-sizing:border-box;}
@@ -1684,7 +1684,7 @@
           <button class="iPadBtn iPadBtnGhost" onclick="numpadBack()">⌫</button>
         </div>
       </div>
-      <div style="text-align:right;margin-top:10px;font-size:11px;color:#6E6E73;opacity:0.5;">v48.99p</div>
+      <div style="text-align:right;margin-top:10px;font-size:11px;color:#6E6E73;opacity:0.5;">v48.100p</div>
     </div>
   </div>
 </div>
@@ -2472,7 +2472,6 @@
     </button>
     <div class="t" id="learnViewTitle"></div>
   </div>
-  <iframe id="learnFrame" title="บทเรียน" sandbox="allow-scripts" src="about:blank"></iframe>
 </div>
 
 <!-- ===================== PAGE: REWARDS (Gamification G4) ===================== -->
@@ -12462,12 +12461,17 @@ function initLearnView(id) {
   const l = LEARN_LESSONS.find(x => x.id === id);
   if (!l) { navigate('learn'); try { toast('ไม่พบบทเรียนนี้'); } catch (e) {} return; }
   document.getElementById('learnViewTitle').textContent = l.title;
-  const f = document.getElementById('learnFrame');
+  learnViewLeave();
+  // v48.100p: สร้างกรอบตอนเปิดบท/ถอดตอนออก — ไม่มี iframe ค้างในหน้าอื่น และไม่เพิ่ม history (ปัดกลับแล้วไม่ไปเลื่อนใน iframe)
+  const f = document.createElement('iframe');
+  f.id = 'learnFrame';
   f.title = 'บทเรียน: ' + l.title;
+  f.setAttribute('sandbox', 'allow-scripts');
   f.src = l.src;
+  document.getElementById('page-learn_view').appendChild(f);
 }
 function learnViewLeave() {
-  const f = document.getElementById('learnFrame'); if (f) f.src = 'about:blank';
+  const f = document.getElementById('learnFrame'); if (f) f.remove();
 }
 
 // state นอก initRewards — ต้องอยู่รอดข้ามการเรียกซ้ำ (soft refresh เรียก initRewards ใหม่ทุกครั้ง)
@@ -18694,7 +18698,7 @@ function initEntranceCompare(params) {
 </style>
 <script>
 (function(){
-  const CURRENT_VERSION = 'v48.99p';
+  const CURRENT_VERSION = 'v48.100p';
   const CHECK_INTERVAL = 5 * 60 * 1000; // check every 5 minutes
   let _prompted = false;
 

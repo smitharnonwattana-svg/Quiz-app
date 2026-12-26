@@ -31,7 +31,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <!-- APP_VERSION: v48.79 -->
+  <!-- APP_VERSION: v48.80 -->
   <style>
     :root{--border:#e5e7eb;--muted:#6b7280;--bg:#f9fafb;--black:#111827;--ok:#16a34a;--warn:#f59e0b;}
     *{box-sizing:border-box;}
@@ -1048,6 +1048,16 @@
     /* Prevent overscroll bounce on iOS/iPadOS */
     html { overscroll-behavior: none; }
     body { overscroll-behavior: none; }
+    /* v48.80: เรียนรู้ — รายการบทเรียน + หน้าดูบท (iframe เต็มพื้นที่) */
+    #page-learn .reward-back-btn, #page-learn_view .reward-back-btn { display:flex; align-items:center; gap:2px; border:none; background:none; padding:4px 2px 4px 0; color:#0066CC; font-size:17px; font-family:inherit; cursor:pointer; min-height:44px; }
+    .learnCard{ display:flex; gap:14px; align-items:center; padding:16px; border:1px solid var(--border); border-radius:14px; background:#fff; cursor:pointer; text-align:left; width:100%; font-family:inherit; font-size:inherit; color:inherit; }
+    .learnCard:hover{ background:var(--bg); }
+    .learnCard:focus-visible{ outline:3px solid #0066CC; outline-offset:2px; }
+    .learnBadge{ flex:0 0 44px; height:44px; border-radius:12px; display:flex; align-items:center; justify-content:center; color:#fff; }
+    #page-learn_view.active{ display:flex; flex-direction:column; overflow:hidden; }
+    .learnViewBar{ flex:0 0 auto; display:flex; align-items:center; gap:12px; padding:6px 16px; border-bottom:1px solid var(--border); background:#fff; }
+    .learnViewBar .t{ font-weight:800; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    #learnFrame{ flex:1 1 auto; min-height:0; width:100%; border:0; display:block; background:#fff; }
     /* "Elevated Trophy Road" — แถบสีบนการ์ดแต่ละ section ไม่ scope เฉพาะ #page-rewards
        อีกต่อไป เพราะ renderRewardsFor ถูกเรียกซ้ำจากหน้า admin (#page-admin_rewards)
        ด้วย — ต้องการแถบสีทั้งสองที่ (ยืนยันแล้วว่า class เหล่านี้มาจาก renderRewardsFor
@@ -1644,7 +1654,7 @@
           <button class="iPadBtn iPadBtnGhost" onclick="numpadBack()">⌫</button>
         </div>
       </div>
-      <div style="text-align:right;margin-top:10px;font-size:11px;color:#6E6E73;opacity:0.5;">v48.79</div>
+      <div style="text-align:right;margin-top:10px;font-size:11px;color:#6E6E73;opacity:0.5;">v48.80</div>
     </div>
   </div>
 </div>
@@ -2410,6 +2420,28 @@
       <div class="muted" style="font-size:12px;margin-bottom:10px;">แก้รางวัล/เป้า/ข้อความ และเปิด-ปิดแต่ละเควส — มีผลกับทุกคนตั้งแต่เควสรอบถัดไป (เควสที่นักเรียนถืออยู่วันนี้จะอัปเดตค่าให้อัตโนมัติ)</div>
       <div id="adminRewardsQuestConfig"></div>
     </div>
+  </div>
+</div>
+
+<!-- ===================== PAGE: LEARN (v48.80) — เรียนรู้: รายการบทเรียน + หน้าดูบท ===================== -->
+<div id="page-learn" class="page">
+  <div class="container" style="max-width:600px;">
+    <button type="button" class="reward-back-btn" onclick="navigate('home')">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+      กลับ
+    </button>
+    <h1 class="h1" style="margin-top:8px;">เรียนรู้</h1>
+    <div class="muted" style="margin-top:6px;">บทเรียนแบบลองเล่นเอง ไม่นับคะแนน ไม่กระทบผลฝึกซ้อม</div>
+    <div id="learnList" class="list" style="margin-top:16px;"></div>
+  </div>
+</div>
+<div id="page-learn_view" class="page">
+  <div class="learnViewBar">
+    <button type="button" class="reward-back-btn" onclick="navigate('learn')">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+      กลับ
+    </button>
+    <div class="t" id="learnViewTitle"></div>
   </div>
 </div>
 
@@ -5440,6 +5472,11 @@ function renderHome(){
           <span class="home-row-label">Rewards</span>
           <span class="home-row-chevron">${_icon(_ICONS.chevronRight, 18)}</span>
         </div>
+        <div class="home-row" onclick="navigate('learn')">
+          <span class="home-row-badge" style="background:#0B8457;">${_icon(_ICONS.graduationCap, 16)}</span>
+          <span class="home-row-label">เรียนรู้</span>
+          <span class="home-row-chevron">${_icon(_ICONS.chevronRight, 18)}</span>
+        </div>
         ${isTeacher ? `
         <div class="home-row" onclick="navigate('admin')">
           <span class="home-row-badge" style="background:#8E8E93;">${_icon(_ICONS.settings, 16)}</span>
@@ -6143,6 +6180,7 @@ function navigate(page, params={}){
   }
   if(_currentPage==='take') cleanupTake();
   if(_currentPage==='practice') cleanupPractice();
+  if(_currentPage==='learn_view' && page!=='learn_view') learnViewLeave(); // v48.80: หยุด render ของบทเรียน (WebGL) + คืนหน่วยความจำ
 
   const _orphanNotif = document.getElementById('notifDropdown');
   if (_orphanNotif) _orphanNotif.remove();
@@ -6208,6 +6246,8 @@ function navigate(page, params={}){
   else if(page==='entrance_year') initEntranceYear(params);
   else if(page==='entrance_compare') initEntranceCompare(params);
   else if(page==='rewards') initRewards();
+  else if(page==='learn') initLearn();
+  else if(page==='learn_view') initLearnView(params.id);
 
   // ถ้า init ของหน้านี้ navigate() ต่อไปหน้าอื่นกลางคัน (เช่นกด "ยกเลิก" บน popup
   // เตือนว่ามีชุดทำค้างอยู่ → navigate('exams')) เฟรมในทำ lifecycle ของหน้าใหม่ครบแล้ว
@@ -12354,6 +12394,38 @@ function showTierReward(emoji, label, ptsText, rewardName) {
   document.getElementById('rewardsTierReward').textContent =
     rewardName ? '🎁 ' + rewardName : '— ยังไม่ได้ตั้งรางวัล';
   m.style.display = 'flex';
+}
+
+// ===================== v48.80: เรียนรู้ (บทเรียนแบบไฟล์ HTML แยกใน learn/) =====================
+// เพิ่มบทใหม่ = วางไฟล์ไว้ใน learn/ แล้วเพิ่ม 1 บรรทัดในอาร์เรย์นี้ (ไม่ต้องแก้หน้า/เมนู)
+// ไฟล์บทเรียนเป็นเนื้อหา (เหมือน PDF/รูป) ไม่ใช่ JS/CSS ของแอป — เปิดใน iframe sandbox ไม่เข้าถึง storage/ข้อมูลของแอป
+const LEARN_LESSONS = [
+  { id: 'cell', title: 'ผ่าดูข้างในเซลล์', subject: 'วิทยาศาสตร์', desc: 'โมเดล 3 มิติของเซลล์สัตว์ หมุน ซูม ผ่า ดูทีละส่วน แล้วลองทำควิซ', src: './learn/cell.html', color: '#0B8457' },
+];
+function initLearn() {
+  const el = document.getElementById('learnList'); if (!el) return;
+  if (!LEARN_LESSONS.length) { el.innerHTML = '<div class="card muted" style="padding:24px;text-align:center;">ยังไม่มีบทเรียน</div>'; return; }
+  el.innerHTML = LEARN_LESSONS.map(l => `<button type="button" class="learnCard" data-learn="${esc(l.id)}">
+      <span class="learnBadge" style="background:${esc(l.color || '#0B8457')};">${_icon(_ICONS.bookOpen, 22)}</span>
+      <span style="flex:1;min-width:0;"><span style="display:block;font-weight:800;">${esc(l.title)}</span><span class="muted" style="display:block;font-size:13px;margin-top:2px;">${esc(l.subject || '')}${l.subject ? ' · ' : ''}${esc(l.desc || '')}</span></span>
+      <span class="home-row-chevron">${_icon(_ICONS.chevronRight, 18)}</span></button>`).join('');
+  el.querySelectorAll('[data-learn]').forEach(b => b.addEventListener('click', () => navigate('learn_view', { id: b.dataset.learn })));
+}
+function initLearnView(id) {
+  const l = LEARN_LESSONS.find(x => x.id === id);
+  if (!l) { navigate('learn'); try { toast('ไม่พบบทเรียนนี้'); } catch (e) {} return; }
+  document.getElementById('learnViewTitle').textContent = l.title;
+  learnViewLeave();
+  // v48.80: สร้างกรอบตอนเปิดบท/ถอดตอนออก — ไม่มี iframe ค้างในหน้าอื่น และไม่เพิ่ม history (ปัดกลับแล้วไม่ไปเลื่อนใน iframe)
+  const f = document.createElement('iframe');
+  f.id = 'learnFrame';
+  f.title = 'บทเรียน: ' + l.title;
+  f.setAttribute('sandbox', 'allow-scripts');
+  f.src = l.src;
+  document.getElementById('page-learn_view').appendChild(f);
+}
+function learnViewLeave() {
+  const f = document.getElementById('learnFrame'); if (f) f.remove();
 }
 
 // state นอก initRewards — ต้องอยู่รอดข้ามการเรียกซ้ำ (soft refresh เรียก initRewards ใหม่ทุกครั้ง)
@@ -18626,7 +18698,7 @@ function initEntranceCompare(params) {
 </style>
 <script>
 (function(){
-  const CURRENT_VERSION = 'v48.79';
+  const CURRENT_VERSION = 'v48.80';
   const CHECK_INTERVAL = 5 * 60 * 1000; // check every 5 minutes
   let _prompted = false;
   // v48.44: PWA ติดตั้งจากไอคอนโฮมสกรีน (manifest start_url ตายตัว "/Quiz-app/") —
