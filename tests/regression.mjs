@@ -7069,7 +7069,7 @@ currentSection = 'liveQA';
 // ─────────────────────────────────────────────────────────────────
 currentSection = 'learn';
 {
-  const LEARN_FILE = 'index.html';
+  const LEARN_FILE = 'index_preview.html';
   const NSL = '127_0_0_1_';
   const FAKE = new URL('./fake-firestore.js', import.meta.url).pathname;
   const errs = [];
@@ -7101,7 +7101,7 @@ currentSection = 'learn';
     if (role === 'student') {
       await page.click('#learnList [data-learn="cell"]'); await page.waitForTimeout(1200);
       const v = await page.evaluate(() => { const f = document.getElementById('learnFrame'); return { page: [...document.querySelectorAll('.page.active')].map(e => e.id).join(), sb: f.getAttribute('sandbox'), lesson: f.dataset.lesson, title: document.getElementById('learnViewTitle').textContent, h: Math.round(f.getBoundingClientRect().height), ih: innerHeight, sw: document.documentElement.scrollWidth, iw: innerWidth }; });
-      check('learn: แตะการ์ด → หน้าดูบท ชื่อบทบนแถบหัว, กรอบเป็นบทเซลล์ (sandbox ให้แค่ scripts) และสูงเกือบเต็มจอ', v.page === 'page-learn_view' && v.lesson === 'cell' && v.sb === 'allow-scripts' && v.title === 'เซลล์พืชและเซลล์สัตว์' && v.h > v.ih - 120 && v.sw <= v.iw, JSON.stringify(v));
+      check('learn: แตะการ์ด → หน้าดูบท ชื่อบทบนแถบหัว, กรอบเป็นบทเซลล์ (sandbox ให้แค่ scripts+forms) และสูงเกือบเต็มจอ', v.page === 'page-learn_view' && v.lesson === 'cell' && v.sb === 'allow-scripts allow-forms' && v.title === 'เซลล์พืชและเซลล์สัตว์' && v.h > v.ih - 120 && v.sw <= v.iw, JSON.stringify(v));
       const fr = await frameOf(page);
       const t = fr ? await fr.evaluate(() => document.title) : '';
       const lessonOk = fr ? await fr.evaluate(() => ({ list: document.querySelectorAll('#list > *').length, h1: (document.querySelector('#home h1') || {}).textContent, cmp: /ผนังเซลล์/.test(document.body.innerText) })).catch(e => ({ err: String(e) })) : null;
@@ -7196,6 +7196,15 @@ currentSection = 'learn';
     await page.reload({ waitUntil: 'domcontentloaded' }); await page.waitForTimeout(800);
     f = await openLesson(page, 'elements');
     check('learn: ความคืบหน้ายังอยู่หลังปิดเปิดแอปใหม่', (await f.evaluate(() => document.getElementById('note').value)) === 'ทดสอบ</script><b>โน้ต', '');
+    // v48.103p: ช่องพิมพ์คำตอบ (form) ต้องส่งได้ — sandbox ที่ไม่มี allow-forms ทำให้กด "ตรวจ"/Enter แล้วเงียบ
+    await f.click('#tabs button:has-text("เติมตารางเปล่า")'); await page.waitForTimeout(200);
+    await f.evaluate(() => { const b = document.querySelector('[data-h="type"]'); if (b) b.click(); }); await f.waitForSelector('#typed');
+    const blanks = () => f.evaluate(() => document.querySelectorAll('#board .cell.blank').length);
+    const ansOf = () => f.evaluate(() => { const z = +document.querySelector('#board .cell.target').dataset.z; return ['', 'H', 'He', 'Li', 'Be', 'B', 'C', 'N', 'O', 'F', 'Ne'][z]; });
+    const n0 = await blanks(); await f.fill('#typed', await ansOf()); await f.click('#form button:has-text("ตรวจ")'); await page.waitForTimeout(150);
+    const n1 = await blanks(); await f.fill('#typed', await ansOf()); await f.press('#typed', 'Enter'); await page.waitForTimeout(150);
+    const n2 = await blanks();
+    check('learn: บทตารางธาตุ โหมดพิมพ์ — กด "ตรวจ" และกด Enter แล้วช่องถูกเติม', n0 >= 2 && n1 === n0 - 1 && n2 === n0 - 2, JSON.stringify([n0, n1, n2]));
     // บทเรียนมองไม่เห็นข้อมูลแอป
     const iso = await f.evaluate(() => { let par; try { par = !!parent.document; } catch (e) { par = false; } return { app: localStorage.getItem('appSession'), par }; });
     check('learn: บทเรียนอ่านที่เก็บข้อมูล/หน้าของแอปไม่ได้', iso.app === null && iso.par === false, JSON.stringify(iso));

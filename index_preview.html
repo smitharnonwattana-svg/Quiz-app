@@ -31,7 +31,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <!-- APP_VERSION: v48.102p -->
+  <!-- APP_VERSION: v48.103p -->
   <style>
     :root{--border:#e5e7eb;--muted:#6b7280;--bg:#f9fafb;--black:#111827;--ok:#16a34a;--warn:#f59e0b;}
     *{box-sizing:border-box;}
@@ -1687,7 +1687,7 @@
           <button class="iPadBtn iPadBtnGhost" onclick="numpadBack()">⌫</button>
         </div>
       </div>
-      <div style="text-align:right;margin-top:10px;font-size:11px;color:#6E6E73;opacity:0.5;">v48.102p</div>
+      <div style="text-align:right;margin-top:10px;font-size:11px;color:#6E6E73;opacity:0.5;">v48.103p</div>
     </div>
   </div>
 </div>
@@ -12520,7 +12520,7 @@ async function _learnOpen(l, req) {
   f.id = 'learnFrame';
   f.dataset.lesson = l.id;
   f.title = 'บทเรียน: ' + l.title;
-  f.setAttribute('sandbox', 'allow-scripts');
+  f.setAttribute('sandbox', 'allow-scripts allow-forms'); // v48.103p: ไม่มี allow-forms → ช่องพิมพ์คำตอบกด "ตรวจ"/Enter แล้วเงียบ
   f.dataset.key = _learnKey(l.id);
   if (html) f.srcdoc = _learnDoc(html, _learnSaved(f.dataset.key)); else f.src = l.src; // file: เปิดตรงๆ (ไม่จำ)
   document.getElementById('page-learn_view').appendChild(f);
@@ -18755,7 +18755,7 @@ function initEntranceCompare(params) {
 </style>
 <script>
 (function(){
-  const CURRENT_VERSION = 'v48.102p';
+  const CURRENT_VERSION = 'v48.103p';
   const CHECK_INTERVAL = 5 * 60 * 1000; // check every 5 minutes
   let _prompted = false;
 
