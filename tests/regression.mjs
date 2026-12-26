@@ -7065,11 +7065,11 @@ currentSection = 'liveQA';
 }
 
 // ─────────────────────────────────────────────────────────────────
-// Section: learn (v48.99p) — เมนู "เรียนรู้": รายการบทเรียน + หน้าดูบท (iframe ไฟล์ learn/cell.html)
+// Section: learn (v48.99p) — เมนู "เรียนรู้": รายการบทเรียน + หน้าดูบท (iframe ไฟล์ใน learn/)
 // ─────────────────────────────────────────────────────────────────
 currentSection = 'learn';
 {
-  const LEARN_FILE = 'index.html';
+  const LEARN_FILE = 'index_preview.html';
   const NSL = '127_0_0_1_';
   const FAKE = new URL('./fake-firestore.js', import.meta.url).pathname;
   const errs = [];
@@ -7085,6 +7085,9 @@ currentSection = 'learn';
     await page.evaluate(({ role, name }) => { sessionStorage.setItem('appSession', JSON.stringify({ role, name, ts: Date.now() })); document.getElementById('offlineBanner')?.remove(); }, { role, name });
     return { ctx, page };
   }
+  const IDS = ['cell', 'body', 'elements', 'float', 'circuit', 'moon'];
+  const frameOf = async (page) => { const h = await page.$('#learnFrame'); return h ? h.contentFrame() : null; };
+  const openLesson = async (page, id) => { await page.evaluate((id) => navigate('learn_view', { id }), id); await page.waitForSelector('#learnFrame', { timeout: 5000 }); const f = await frameOf(page); await f.waitForFunction(() => document.readyState === 'complete' && document.querySelectorAll('button').length > 5, {}, { timeout: 8000 }); return f; };
   const active = (page) => page.evaluate(() => [...document.querySelectorAll('.page.active')].map(e => e.id).join());
   for (const [role, name] of [['student', 'ณนนท์'], ['teacher', 'Admin']]) {
     const { ctx, page } = await open(role, name);
@@ -7094,15 +7097,15 @@ currentSection = 'learn';
     check(`learn: ยังไม่เปิดบท → ไม่มี iframe บทเรียนค้างในหน้า (${role})`, (await page.evaluate(() => document.querySelectorAll('#page-learn_view iframe').length)) === 0, '');
     await page.evaluate(() => [...document.querySelectorAll('#page-home .home-row')].find(x => /เรียนรู้/.test(x.textContent)).click()); await page.waitForTimeout(400);
     const list = await page.evaluate(() => ({ cards: [...document.querySelectorAll('#learnList [data-learn]')].map(b => b.dataset.learn + ':' + b.textContent.replace(/\s+/g, ' ').trim()) }));
-    check(`learn: กดแล้วเข้าหน้ารายการ มีการ์ด "ผ่าดูข้างในเซลล์" (${role})`, (await active(page)) === 'page-learn' && list.cards.length === 1 && /^cell:.*ผ่าดูข้างในเซลล์.*วิทยาศาสตร์/.test(list.cards[0]), JSON.stringify(list));
+    check(`learn: กดแล้วเข้าหน้ารายการ มีการ์ดครบ 6 บท เริ่มด้วย "เซลล์พืชและเซลล์สัตว์" (${role})`, (await active(page)) === 'page-learn' && list.cards.map(c => c.split(':')[0]).join() === IDS.join() && /^cell:.*เซลล์พืชและเซลล์สัตว์.*วิทยาศาสตร์/.test(list.cards[0]), JSON.stringify(list));
     if (role === 'student') {
       await page.click('#learnList [data-learn="cell"]'); await page.waitForTimeout(1200);
-      const v = await page.evaluate(() => { const f = document.getElementById('learnFrame'); return { page: [...document.querySelectorAll('.page.active')].map(e => e.id).join(), src: f.src, title: document.getElementById('learnViewTitle').textContent, h: Math.round(f.getBoundingClientRect().height), ih: innerHeight, sw: document.documentElement.scrollWidth, iw: innerWidth }; });
-      check('learn: แตะการ์ด → หน้าดูบท ชื่อบทบนแถบหัว, iframe ชี้ learn/cell.html และสูงเกือบเต็มจอ', v.page === 'page-learn_view' && /\/learn\/cell\.html$/.test(v.src) && v.title === 'ผ่าดูข้างในเซลล์' && v.h > v.ih - 120 && v.sw <= v.iw, JSON.stringify(v));
-      const fr = page.frames().find(f => /learn\/cell\.html$/.test(f.url()));
-      const t = fr ? await fr.title().catch(() => '') : '';
-      const lessonOk = fr ? await fr.evaluate(() => ({ list: document.querySelectorAll('#list > *').length, h1: (document.querySelector('#home h1') || {}).textContent })).catch(e => ({ err: String(e) })) : null;
-      check('learn: ไฟล์บทเรียนโหลดจริงในกรอบ (title "ผ่าดูข้างในเซลล์") และสคริปต์ของบทเรียนทำงาน (สร้างรายการส่วนประกอบแล้ว)', !!fr && /ผ่าดูข้างในเซลล์/.test(t) && lessonOk && lessonOk.list > 0 && lessonOk.h1 === 'ผ่าดูข้างในเซลล์', String(!!fr) + ' ' + t + ' ' + JSON.stringify(lessonOk));
+      const v = await page.evaluate(() => { const f = document.getElementById('learnFrame'); return { page: [...document.querySelectorAll('.page.active')].map(e => e.id).join(), sb: f.getAttribute('sandbox'), lesson: f.dataset.lesson, title: document.getElementById('learnViewTitle').textContent, h: Math.round(f.getBoundingClientRect().height), ih: innerHeight, sw: document.documentElement.scrollWidth, iw: innerWidth }; });
+      check('learn: แตะการ์ด → หน้าดูบท ชื่อบทบนแถบหัว, กรอบเป็นบทเซลล์ (sandbox ให้แค่ scripts) และสูงเกือบเต็มจอ', v.page === 'page-learn_view' && v.lesson === 'cell' && v.sb === 'allow-scripts' && v.title === 'เซลล์พืชและเซลล์สัตว์' && v.h > v.ih - 120 && v.sw <= v.iw, JSON.stringify(v));
+      const fr = await frameOf(page);
+      const t = fr ? await fr.evaluate(() => document.title) : '';
+      const lessonOk = fr ? await fr.evaluate(() => ({ list: document.querySelectorAll('#list > *').length, h1: (document.querySelector('#home h1') || {}).textContent, cmp: /ผนังเซลล์/.test(document.body.innerText) })).catch(e => ({ err: String(e) })) : null;
+      check('learn: ไฟล์บทเรียนโหลดจริงในกรอบ (title "เซลล์พืชและเซลล์สัตว์") และสคริปต์ของบทเรียนทำงาน (สร้างรายการส่วนประกอบแล้ว)', !!fr && /เซลล์พืชและเซลล์สัตว์/.test(t) && lessonOk && lessonOk.list > 0 && /ผ่าดูข้างในเซลล์/.test(lessonOk.h1) && lessonOk.cmp, String(!!fr) + ' ' + t + ' ' + JSON.stringify(lessonOk));
       await page.click('#page-learn_view .reward-back-btn'); await page.waitForTimeout(400);
       const back = await page.evaluate(() => ({ p: [...document.querySelectorAll('.page.active')].map(e => e.id).join(), frame: !!document.getElementById('learnFrame') }));
       check('learn: ปุ่ม "กลับ" → หน้ารายการ และถอด iframe ออก เพื่อหยุด render', back.p === 'page-learn' && !back.frame, JSON.stringify(back));
@@ -7129,27 +7132,92 @@ currentSection = 'learn';
     await page.goForward().catch(() => {}); await page.waitForTimeout(600);
     const b2 = await active(page), ff = await page.evaluate(() => !!document.getElementById('learnFrame'));
     check('learn: ปุ่ม back ของเบราว์เซอร์จากบทเรียน → หน้ารายการ (ไม่เด้งไปหน้าแรก), forward → กลับเข้าบท', b1 === 'page-learn' && !fb && b2 === 'page-learn_view' && ff, JSON.stringify([b1, fb, b2, ff]));
-    const lesson = () => page.frames().find(f => /learn\/cell\.html$/.test(f.url()));
+    const lesson = () => frameOf(page);
     await page.waitForTimeout(800);
-    await lesson().evaluate(() => { document.getElementById('start').click(); document.getElementById('next').click(); });
-    const c1 = await lesson().evaluate(() => document.getElementById('crumb').textContent);
+    await (await lesson()).evaluate(() => { document.getElementById('start').click(); document.getElementById('next').click(); });
+    const c1 = await (await lesson()).evaluate(() => document.getElementById('crumb').textContent);
     await page.evaluate(() => Store.syncFromCloud()); await page.waitForTimeout(900);
-    const c2 = await lesson().evaluate(() => document.getElementById('crumb').textContent);
+    const c2 = await (await lesson()).evaluate(() => document.getElementById('crumb').textContent);
     check('learn: ซิงก์จาก cloud กลางบท → ทัวร์อยู่จุดเดิม ไม่เริ่มใหม่', /จุดที่ 2 /.test(c1) && c2 === c1, JSON.stringify([c1, c2]));
     await page.evaluate(() => navigate('learn'));
-    await ctx.route('**/learn/cell.html*', r => r.abort());
+    await ctx.route('**/learn/cells.html*', r => r.abort());
     await page.evaluate(() => navigate('learn_view', { id: 'cell' })); await page.waitForTimeout(500);
     const off = await page.evaluate(() => ({ t: document.getElementById('learnMsg').innerText, f: !!document.getElementById('learnFrame') }));
-    await ctx.unroute('**/learn/cell.html*');
+    await ctx.unroute('**/learn/cells.html*');
     await page.click('#learnMsg button').catch(() => {}); await page.waitForTimeout(700);
     const on = await page.evaluate(() => ({ t: document.getElementById('learnMsg').innerText, f: document.querySelectorAll('#page-learn_view iframe').length }));
     check('learn: เน็ตหลุด → บอก "โหลดบทเรียนไม่ได้" พร้อมปุ่มลองใหม่ (ไม่ใช่จอขาว); เน็ตกลับมากดแล้วเปิดได้', /โหลดบทเรียนไม่ได้/.test(off.t) && !off.f && on.t === '' && on.f === 1, JSON.stringify([off, on]));
     await page.evaluate(() => navigate('learn'));
-    await ctx.route('**/learn/cell.html*', async r => { await new Promise(x => setTimeout(x, 700)); await r.continue().catch(() => {}); });
+    await ctx.route('**/learn/cells.html*', async r => { await new Promise(x => setTimeout(x, 700)); await r.continue().catch(() => {}); });
     await page.evaluate(() => navigate('learn_view', { id: 'cell' })); await page.waitForTimeout(150);
     const load = await page.evaluate(() => document.getElementById('learnMsg').innerText);
     await page.evaluate(() => navigate('home')); await page.waitForTimeout(1100);
     check('learn: เน็ตช้า → ขึ้น "กำลังโหลดบทเรียน", ออกก่อนโหลดเสร็จ → ไม่มีกรอบโผล่มาทีหลัง', /กำลังโหลดบทเรียน/.test(load) && !(await page.evaluate(() => !!document.getElementById('learnFrame'))), load);
+    await ctx.close();
+  }
+  // v48.102p: แถบแดง "Offline mode" (fixed บนสุด) ต้องไม่ทับปุ่มกลับของหน้าดูบท
+  for (const w of [1180, 390]) {
+    const { ctx, page } = await open('student', 'ณนนท์', { width: w, height: 844 });
+    await openLesson(page, 'float');
+    const o = await page.evaluate(() => {
+      document.getElementById('offlineBanner')?.remove(); const orig = FirebaseSync.ready; FirebaseSync.ready = () => false; _updateOfflineBanner();
+      const b = document.querySelector('#page-learn_view .reward-back-btn').getBoundingClientRect(), n = document.getElementById('offlineBanner').getBoundingClientRect(), f = document.getElementById('learnFrame').getBoundingClientRect();
+      const hit = document.elementFromPoint(b.left + b.width / 2, b.top + 4)?.closest('.reward-back-btn'); FirebaseSync.ready = orig;
+      return { bTop: Math.round(b.top), nBot: Math.round(n.bottom), hit: !!hit, fBot: Math.round(f.bottom), ih: innerHeight };
+    });
+    check(`learn: แถบ Offline ขึ้นกลางบท → ไม่ทับปุ่มกลับ กรอบยังไม่ล้นจอ (จอ ${w})`, o.hit && o.bTop >= o.nBot && o.fBot <= o.ih + 1, JSON.stringify(o));
+    await ctx.close();
+  }
+  // v48.102p: ทุกบทเปิดได้จริง + จำความคืบหน้าในเครื่อง
+  for (const vp of [{ width: 1180, height: 820 }, { width: 390, height: 844 }]) {
+    const { ctx, page } = await open('student', 'ณนนท์', vp);
+    const bad = [];
+    for (const id of IDS) {
+      const f = await openLesson(page, id).catch(e => null);
+      if (!f) { bad.push([id, 'เปิดไม่ได้']); continue; }
+      const r = await f.evaluate(() => ({ t: document.title, sw: document.documentElement.scrollWidth, iw: innerWidth, n: document.body.innerText.trim().length }));
+      const want = await page.evaluate((id) => LEARN_LESSONS.find(l => l.id === id).title, id);
+      const ext = await f.evaluate(() => performance.getEntriesByType('resource').map(x => x.name).filter(u => /^https?:/.test(u)));
+      if (r.t !== want || r.sw > r.iw || r.n < 60 || ext.length) bad.push([id, r, want, ext]);
+      await page.evaluate(() => navigate('learn'));
+    }
+    check(`learn: ทุกบทในทะเบียนเปิดได้จริง ชื่อตรง ไม่ล้นแนวนอน ไม่โหลดอะไรจากภายนอก (จอ ${vp.width})`, bad.length === 0, JSON.stringify(bad));
+    await ctx.close();
+  }
+  {
+    const { ctx, page } = await open('student', 'ณนนท์');
+    // เล่นจริงผ่าน UI ของบท: พิมพ์โน้ตช่วยจำในบทตารางธาตุ แล้วออก-เปิดใหม่
+    let f = await openLesson(page, 'elements');
+    await f.fill('#note', 'ทดสอบ</script><b>โน้ต'); await page.waitForTimeout(150);
+    await page.click('#page-learn_view .reward-back-btn'); await page.waitForTimeout(200);
+    f = await openLesson(page, 'elements');
+    const again = await f.evaluate(() => document.getElementById('note').value);
+    check('learn: ความคืบหน้าในบท (โน้ตช่วยจำ) ยังอยู่หลังออกแล้วเปิดใหม่ — รวมข้อความที่มี </script>', again === 'ทดสอบ</script><b>โน้ต', again);
+    await page.reload({ waitUntil: 'domcontentloaded' }); await page.waitForTimeout(800);
+    f = await openLesson(page, 'elements');
+    check('learn: ความคืบหน้ายังอยู่หลังปิดเปิดแอปใหม่', (await f.evaluate(() => document.getElementById('note').value)) === 'ทดสอบ</script><b>โน้ต', '');
+    // บทเรียนมองไม่เห็นข้อมูลแอป
+    const iso = await f.evaluate(() => { let par; try { par = !!parent.document; } catch (e) { par = false; } return { app: localStorage.getItem('appSession'), par }; });
+    check('learn: บทเรียนอ่านที่เก็บข้อมูล/หน้าของแอปไม่ได้', iso.app === null && iso.par === false, JSON.stringify(iso));
+    // ข้อความที่ไม่ได้มาจากกรอบบทเรียน / รูปแบบผิด → ไม่บันทึก
+    const KEY = 'nanont:learn:ณนนท์:elements';
+    const before = await page.evaluate((k) => localStorage.getItem(k), KEY);
+    await page.evaluate(() => window.postMessage({ learnSave: { elements36: 'ปลอม' } }, '*'));
+    await f.evaluate(() => { parent.postMessage({ learnSave: { elements36: { x: 1 } } }, '*'); parent.postMessage({ learnSave: { elements36: 'x'.repeat(300000) } }, '*'); parent.postMessage(null, '*'); });
+    await page.waitForTimeout(200);
+    check('learn: ข้อความปลอมจากนอกกรอบ/รูปแบบผิด/ใหญ่เกิน → ไม่ทับของที่จำไว้', !!before && (await page.evaluate((k) => localStorage.getItem(k), KEY)) === before, before);
+    // คนละชื่อไม่ปนกัน
+    await page.evaluate(() => { navigate('learn'); const s = JSON.stringify({ role: 'student', name: 'น้อง', ts: Date.now() }); sessionStorage.setItem('appSession', s); localStorage.removeItem('appSession'); });
+    f = await openLesson(page, 'elements');
+    check('learn: เปลี่ยนผู้ใช้ → เริ่มของตัวเอง ไม่เห็นของคนอื่น', (await f.evaluate(() => document.getElementById('note').value)) === '' && (await page.evaluate(() => Auth.getName())) === 'น้อง', '');
+    // ข้อมูลที่จำไว้เสีย → ยังเปิดได้
+    const broken = [];
+    for (const raw of ['{เสีย', 'null', '{"elements36":5}', '{"elements36":"{เสีย"}']) {
+      await page.evaluate((raw) => { navigate('learn'); localStorage.setItem('nanont:learn:น้อง:elements', raw); }, raw);
+      const g = await openLesson(page, 'elements').catch(() => null);
+      if (!g || !(await g.evaluate(() => !!document.getElementById('note')))) broken.push(raw);
+    }
+    check('learn: ข้อมูลที่จำไว้เสีย → บทเรียนยังเปิดได้ปกติ', broken.length === 0, JSON.stringify(broken));
     await ctx.close();
   }
   // ยังไม่ล็อกอิน → ถูกส่งไปหน้า login
@@ -7167,8 +7235,8 @@ currentSection = 'learn';
     check('learn: มือถือ 390 — ไม่ล้นแนวนอน ปุ่มกลับมองเห็น กรอบเต็มพื้นที่ที่เหลือ', m.sw <= 390 && m.backVisible && m.fBottom <= m.ih + 1 && m.fBottom >= m.ih - 2 && m.fTop > 0, JSON.stringify(m));
     await ctx.close();
   }
-  check('learn: ไฟล์ learn/cell.html ถูกเสิร์ฟ (200, มีชื่อบทเรียน)', await (async () => { const r = await fetch(BASE + '/learn/cell.html'); const t = await r.text(); return r.status === 200 && /<title>ผ่าดูข้างในเซลล์/.test(t); })(), '');
-  // สคริปต์ init ของชุดทดสอบ (fake-firestore/seed) ถูกฉีดเข้า iframe ที่ sandbox ด้วย แล้วอ่าน localStorage ไม่ได้ — เป็นข้อจำกัดของตัวทดสอบ ไม่ใช่ของแอป/บทเรียน (บทเรียนไม่แตะ storage)
+  check('learn: ไฟล์ learn/cells.html ถูกเสิร์ฟ (200, มีชื่อบทเรียน)', await (async () => { const r = await fetch(BASE + '/learn/cells.html'); const t = await r.text(); return r.status === 200 && /<title>เซลล์พืชและเซลล์สัตว์/.test(t); })(), '');
+  // สคริปต์ init ของชุดทดสอบ (fake-firestore/seed) ถูกฉีดเข้า iframe ที่ sandbox ด้วย แล้วอ่าน localStorage ไม่ได้ — เป็นข้อจำกัดของตัวทดสอบ ไม่ใช่ของแอป/บทเรียน (บทเรียนใช้ localStorage จำลองที่แอปใส่ให้)
   const real = errs.filter(m => !/sandboxed and lacks the 'allow-same-origin'/.test(m));
   check('learn: ไม่มี error จริงในหน้า (ไม่นับ error ของ init script ชุดทดสอบใน iframe sandbox)', real.length === 0, JSON.stringify(real));
 }
