@@ -7069,7 +7069,7 @@ currentSection = 'liveQA';
 // ─────────────────────────────────────────────────────────────────
 currentSection = 'learn';
 {
-  const LEARN_FILE = 'index_preview.html';
+  const LEARN_FILE = 'index.html';
   const NSL = '127_0_0_1_';
   const FAKE = new URL('./fake-firestore.js', import.meta.url).pathname;
   const errs = [];
