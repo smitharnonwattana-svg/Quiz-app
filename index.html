@@ -31,7 +31,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <!-- APP_VERSION: v48.83 -->
+  <!-- APP_VERSION: v48.84 -->
   <style>
     :root{--border:#e5e7eb;--muted:#6b7280;--bg:#f9fafb;--black:#111827;--ok:#16a34a;--warn:#f59e0b;}
     *{box-sizing:border-box;}
@@ -1061,6 +1061,13 @@
     #learnMsg{ flex:1 1 auto; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:24px; text-align:center; color:var(--muted,#6b7280); }
     #learnMsg:empty{ display:none; }
     #learnFrame{ flex:1 1 auto; min-height:0; width:100%; border:0; display:block; background:#fff; }
+    /* v48.84: iPad แนวนอน — ปุ่มกลับย้ายไปซ้อนในแถบน้ำเงินของบทเรียน (เหลือหัวชั้นเดียว) เฉพาะบทที่จัดหน้าเสริมได้ และไม่มีแถบ Offline */
+    @media (min-width:1000px) and (orientation:landscape){
+      body:not(.isOffline) #page-learn_view.active:has(#learnFrame[data-fit]){ position:relative; }
+      body:not(.isOffline) #page-learn_view:has(#learnFrame[data-fit]) .learnViewBar{ position:absolute; left:10px; top:10px; z-index:1; padding:0; border:0; background:none; }
+      body:not(.isOffline) #page-learn_view:has(#learnFrame[data-fit]) .learnViewBar .t{ display:none; }
+      body:not(.isOffline) #page-learn_view:has(#learnFrame[data-fit]) .reward-back-btn{ min-height:44px; padding:0 14px 0 6px; border-radius:99px; background:#134a94; color:#fff; }
+    }
     /* "Elevated Trophy Road" — แถบสีบนการ์ดแต่ละ section ไม่ scope เฉพาะ #page-rewards
        อีกต่อไป เพราะ renderRewardsFor ถูกเรียกซ้ำจากหน้า admin (#page-admin_rewards)
        ด้วย — ต้องการแถบสีทั้งสองที่ (ยืนยันแล้วว่า class เหล่านี้มาจาก renderRewardsFor
@@ -1359,6 +1366,7 @@
       transition: transform .25s ease-out, width .2s ease-out;
       display: flex; flex-direction: column;
     }
+    #scratchPad:not(.open) { box-shadow: none; } /* v48.84: ปิดอยู่นอกจอ แต่เงายังลามเข้ามาที่ขอบขวาทุกหน้า */
     #scratchPad.open { transform: translateX(0); }
     #scratchPad.full { width: 100vw; }
     /* Split-view: เปิดกระดาษทดโหมดปกติ (ไม่เต็มจอ) แล้วให้โจทย์ (.takeLeft) หด
@@ -1657,7 +1665,7 @@
           <button class="iPadBtn iPadBtnGhost" onclick="numpadBack()">⌫</button>
         </div>
       </div>
-      <div style="text-align:right;margin-top:10px;font-size:11px;color:#6E6E73;opacity:0.5;">v48.83</div>
+      <div style="text-align:right;margin-top:10px;font-size:11px;color:#6E6E73;opacity:0.5;">v48.84</div>
     </div>
   </div>
 </div>
@@ -12440,10 +12448,50 @@ function _learnSaved(key) {
   } catch (e) {}
   return {};
 }
+// v48.84: จัดหน้าบทเรียนให้พอดี iPad แนวนอน — เห็นภาพ + ปุ่มควบคุม + คำอธิบายในจอเดียว (ไฟล์ใน learn/ ไม่ถูกแก้)
+// --r = สัดส่วนกว้าง/สูงของภาพหลักแต่ละแท็บ ใช้คำนวณความกว้างคอลัมน์ให้ภาพสูงไม่เกินจอ
+const _learnFits = (html) => /id="xbar"|<header[\s>]/.test(html); // มีแถบแท็บด้านบนให้วางปุ่มกลับ
+const _LEARN_FIT = `<style>@media (min-width:1000px) and (orientation:landscape){
+#xbar{padding-left:116px!important}#xbar b,header h1{display:none}
+header .in,header .hd{padding-left:116px!important;max-width:none!important}
+.xin{max-width:none!important;padding:8px 24px 24px}
+.xin>h2{display:inline;font-size:28px!important;margin:0 12px 0 0!important}.xin>h2+.sub{display:inline}
+.lab{--r:1;margin-top:8px;gap:0 14px;grid-auto-flow:row dense}
+body:has([data-tab=dig][aria-pressed=true]) .lab{--r:.75}body:has([data-tab=heart][aria-pressed=true]) .lab{--r:.888}
+body:has([data-tab=ecl][aria-pressed=true]) .lab{--r:1.2}body:has([data-tab=sea][aria-pressed=true]) .lab{--r:1.75}
+body:has([data-tab=moon][aria-pressed=true]) .lab,body:has([data-tab=tide][aria-pressed=true]) .lab{--r:1.09}
+.lab:has(.ctls){grid-template-columns:min(46vw,max(300px,(100vh - 176px)*var(--r))) minmax(0,1fr) minmax(0,1fr)}
+.lab:has(.ctls)>div{display:contents}.lab:has(.ctls)>div>*{grid-column:2/-1;margin:0 0 10px}
+.lab:has(.ctls)>div:first-child>.pic{grid-column:1;grid-row:1/span 9;align-self:start}
+.lab:has(.ctls)>div+div>.pic{grid-column:2;grid-row:span 2;align-self:start}
+.lab:has(.ctls)>div+div>.pic~.tm,.lab:has(.ctls)>div+div>.pic~.info{grid-column:3;align-self:start}
+.lab:not(:has(.ctls)){grid-template-columns:min(46vw,max(280px,100vh - 380px)) minmax(0,1fr)}
+.xin>.scene{width:min(100%,max(420px,(100vh - 350px)*1.4));margin-inline:auto}
+.xin:has(>.xt.tap){display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:0 16px;align-items:start}
+.xin:has(>.xt.tap)>*{grid-column:1}.xin:has(>.xt.tap)>.sub{grid-column:2;align-self:center}
+.xin:has(>.xt.tap)>.xt.tap{grid-column:2;grid-row:2/span 3;margin-top:10px}.xin:has(>.xt.tap)>.xt.tap~*{grid-column:1/-1}
+.xin:not(:has(>.xt.tap))>.two{width:min(100%,max(600px,(100vh - 460px)*2.6));margin-inline:auto}
+.xin:has(>.xo):is(:has(>.qf),:has(>.mn)){display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 20px;align-items:start}
+.xin:has(>.xo):is(:has(>.qf),:has(>.mn))>*{grid-column:1/-1}
+.xin:has(>.xo)>.qf{grid-column:1!important;grid-row:span 3;width:380px}.xin:has(>.xo)>.mn{grid-column:1!important;grid-row:span 3}
+.xin:has(>.xo):is(:has(>.qf),:has(>.mn))>.xo,.xin:has(>.xo):is(:has(>.qf),:has(>.mn))>.xo~*{grid-column:2}
+.xin:has(>.xo):has(>.xt){display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1fr);gap:0 20px;align-items:start}.xin:has(>.xo):has(>.xt)>*{grid-column:1/-1}
+.xin:has(>.xo)>.xt{grid-column:1!important;grid-row:span 3;margin:8px 0}.xin:has(>.xo):has(>.xt)>.xo,.xin:has(>.xo):has(>.xt)>.xo~*{grid-column:2}
+.xin:has(>.xo){padding-bottom:12px}.xin>.xo{margin:8px 0}.xin>.xo:not(.gr) button{min-height:50px;padding-block:5px}
+.main{margin-top:-8px}.main .opts{margin:8px 0}.main.stack .opt.pic svg{max-height:max(110px,(100vh - 440px)/2)}
+#panel.in{padding-block:14px}.quiz .qopts{margin:6px 0}.main .say{margin:8px 0;padding-block:6px}.main #panel>.row,.main #panel>ul,.main #panel>h2{margin-block:0 6px!important}
+.main:not(.wide,.stack){grid-template-columns:min(60%,max(420px,(100vh - 246px)*1.168)) minmax(0,1fr)}
+.main.stack{grid-template-columns:minmax(0,38fr) minmax(0,62fr)}.main.stack #left,.main.stack #panel,.main.stack #board{max-width:none}
+.main.wide #panel{max-width:none}.main.wide .opts:has(.pic){grid-template-columns:repeat(4,minmax(0,1fr))}
+#board.enter,#wrap>#board{--h:clamp(46px,(100vh - 560px)/4,70px)}
+}</style>`;
 function _learnDoc(html, saved) {
   const sc = `<script>(()=>{const d=Object.assign(Object.create(null),${JSON.stringify(saved).replace(/</g, '\\u003c')}),say=()=>parent.postMessage({learnSave:{...d}},'*');`
     + `try{Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem:k=>k in d?d[k]:null,setItem(k,v){d[k]=String(v);say()},removeItem(k){delete d[k];say()}}})}catch(e){}})()<\/script>`;
-  return html.replace(/<head(\s[^>]*)?>/i, m => m + sc);
+  html = html.replace(/<head(\s[^>]*)?>/i, m => m + sc);
+  if (!_learnFits(html)) return html;
+  const i = html.lastIndexOf('</style>', html.indexOf('<script', html.search(/<body/i))) + 8; // ต่อท้ายสไตล์ตัวสุดท้ายของบทเรียน ให้ทับได้
+  return i > 8 ? html.slice(0, i) + _LEARN_FIT + html.slice(i) : html;
 }
 window.addEventListener('message', (e) => {
   const f = document.getElementById('learnFrame');
@@ -12476,6 +12524,7 @@ async function _learnOpen(l, req) {
   f.title = 'บทเรียน: ' + l.title;
   f.setAttribute('sandbox', 'allow-scripts allow-forms'); // v48.83: ไม่มี allow-forms → ช่องพิมพ์คำตอบกด "ตรวจ"/Enter แล้วเงียบ
   f.dataset.key = _learnKey(l.id);
+  if (html && _learnFits(html)) f.dataset.fit = '1';
   if (html) f.srcdoc = _learnDoc(html, _learnSaved(f.dataset.key)); else f.src = l.src; // file: เปิดตรงๆ (ไม่จำ)
   document.getElementById('page-learn_view').appendChild(f);
 }
@@ -18755,7 +18804,7 @@ function initEntranceCompare(params) {
 </style>
 <script>
 (function(){
-  const CURRENT_VERSION = 'v48.83';
+  const CURRENT_VERSION = 'v48.84';
   const CHECK_INTERVAL = 5 * 60 * 1000; // check every 5 minutes
   let _prompted = false;
   // v48.44: PWA ติดตั้งจากไอคอนโฮมสกรีน (manifest start_url ตายตัว "/Quiz-app/") —
