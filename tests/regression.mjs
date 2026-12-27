@@ -7069,7 +7069,7 @@ currentSection = 'liveQA';
 // ─────────────────────────────────────────────────────────────────
 currentSection = 'learn';
 {
-  const LEARN_FILE = 'index.html';
+  const LEARN_FILE = 'index_preview.html';
   const NSL = '127_0_0_1_';
   const FAKE = new URL('./fake-firestore.js', import.meta.url).pathname;
   const errs = [];
@@ -7213,7 +7213,7 @@ currentSection = 'learn';
     check('learn: ลากดวงจันทร์ในหน้าจัดใหม่ ได้วันเดียวกับหน้าเดิม (จุดแตะไม่เพี้ยน)', new Set(land).size === 3 && JSON.stringify(land) === JSON.stringify(port), JSON.stringify([land, port]));
   }
   {
-    // ปุ่มกลับ: ซ้อนในแถบของบท (แนวนอน) กดได้ ไม่ทับแท็บ; หมุนจอ/Offline กลับไปแบบแถบบน โดยบทไม่เริ่มใหม่; โหลดไม่ได้ก็ยังเห็น
+    // ปุ่มกลับ: ซ้อนในแถบของบท (แนวนอน) กดได้ ไม่ทับแท็บ; หมุนจอกลับไปแบบแถบบน; Offline ทั้งหน้าเลื่อนลงใต้แถบแดง (v48.105p); บทไม่เริ่มใหม่; โหลดไม่ได้ก็ยังเห็น
     const { ctx, page } = await open('student', 'ณนนท์', { width: 1180, height: 788 });
     await page.evaluate(() => { FirebaseSync.ready = () => true; _updateOfflineBanner(); });
     let f = await openLesson(page, 'body'); await goTab(f, 2);
@@ -7223,12 +7223,25 @@ currentSection = 'learn';
     await page.setViewportSize({ width: 1180, height: 788 }); await page.waitForTimeout(300);
     await page.evaluate(() => { FirebaseSync.ready = () => false; _updateOfflineBanner(); }); await page.waitForTimeout(100); const c = await st();
     check('learn: iPad แนวนอน — หัวเหลือชั้นเดียว ปุ่มกลับอยู่ในแถบน้ำเงิน กดได้ ไม่ทับแท็บ', a.fTop <= 4 && a.hit && a.right <= a.tabL && a.bottom <= a.cut + 4 && !a.title, JSON.stringify(a));
-    check('learn: หมุนเป็นแนวตั้ง/แถบ Offline ขึ้น → กลับเป็นแถบบนเดิม กดกลับได้ บทอยู่แท็บเดิม', b.fTop > 40 && b.hit && b.title && b.tab === a.tab && c.fTop > 60 && c.top >= 37 && c.hit && c.tab === a.tab, JSON.stringify([b, c]));
+    const ban = await page.evaluate(() => document.getElementById('offlineBanner').getBoundingClientRect().bottom);
+    check('learn: หมุนเป็นแนวตั้ง → กลับเป็นแถบบนเดิม กดกลับได้ บทอยู่แท็บเดิม', b.fTop > 40 && b.hit && b.title && b.tab === a.tab, JSON.stringify(b));
+    check('learn: แถบ Offline ขึ้น (แนวนอน) → ปุ่มกลับยังอยู่ในแถบน้ำเงิน ใต้แถบแดง ไม่มีช่องว่างแทนที่ปุ่ม บทอยู่แท็บเดิม', Math.abs(c.fTop - ban) <= 3 && c.top >= ban && c.bottom <= c.fTop + c.cut + 4 && c.right <= c.tabL && c.hit && !c.title && c.tab === a.tab, JSON.stringify([ban, c]));
     await page.evaluate(() => { FirebaseSync.ready = () => true; _updateOfflineBanner(); navigate('learn'); });
     await ctx.route('**/learn/body.html*', r => r.abort()); await page.evaluate(() => navigate('learn_view', { id: 'body' })); await page.waitForTimeout(300);
     const off = await page.evaluate(() => { const r = document.querySelector('#page-learn_view .reward-back-btn').getBoundingClientRect(); return { hit: !!document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('.reward-back-btn'), title: document.getElementById('learnViewTitle').offsetWidth > 0, sh: getComputedStyle(document.getElementById('scratchPad')).boxShadow }; });
     check('learn: โหลดบทไม่ได้ (แนวนอน) → แถบบนเดิม ปุ่มกลับกดได้; กระดาษทดที่ปิดอยู่ไม่ทิ้งเงาที่ขอบขวา', off.hit && off.title && off.sh === 'none', JSON.stringify(off));
     await ctx.close();
+  }
+  {
+    // v48.105p: ตารางธาตุ "ครบ 36" — ตัวธาตุทั้ง 36 ตัวอยู่ในจอครบ และยังแตะถนัด
+    const r = await Promise.all([[1180, 788], [1080, 778]].map(async ([w, h]) => {
+      const { ctx, page } = await open('student', 'ณนนท์', { width: w, height: h });
+      await page.evaluate(() => { FirebaseSync.ready = () => true; _updateOfflineBanner(); });
+      const f = await openLesson(page, 'elements'); await goTab(f, 2);
+      const o = await f.evaluate(async () => { document.querySelectorAll('#levels button')[4].click(); await new Promise(r => setTimeout(r, 1200)); const t = [...document.querySelectorAll('#panel .tile')].map(e => e.getBoundingClientRect()); return { n: t.length, low: Math.round(Math.max(...t.map(x => x.bottom))) - innerHeight, min: Math.round(Math.min(...t.map(x => Math.min(x.width, x.height)))) }; });
+      await ctx.close(); return o;
+    }));
+    check('learn: ตารางธาตุ "ครบ 36" (iPad แนวนอน) — ตัวธาตุครบ 36 อยู่ในจอทุกแถว ขนาดยังแตะถนัด (≥44)', r.every(o => o.n === 36 && o.low <= 0 && o.min >= 44), JSON.stringify(r));
   }
   {
     // โจทย์: ตัวเลือกทุกข้ออยู่ในจอโดยไม่ต้องเลื่อน (ไล่กดทีละข้อ รวมข้อที่ตัวเลือกเป็นรูป/มีตาราง)
