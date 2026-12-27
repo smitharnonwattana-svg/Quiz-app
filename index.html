@@ -31,7 +31,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <!-- APP_VERSION: v48.84 -->
+  <!-- APP_VERSION: v48.85 -->
   <style>
     :root{--border:#e5e7eb;--muted:#6b7280;--bg:#f9fafb;--black:#111827;--ok:#16a34a;--warn:#f59e0b;}
     *{box-sizing:border-box;}
@@ -1061,12 +1061,14 @@
     #learnMsg{ flex:1 1 auto; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:24px; text-align:center; color:var(--muted,#6b7280); }
     #learnMsg:empty{ display:none; }
     #learnFrame{ flex:1 1 auto; min-height:0; width:100%; border:0; display:block; background:#fff; }
-    /* v48.84: iPad แนวนอน — ปุ่มกลับย้ายไปซ้อนในแถบน้ำเงินของบทเรียน (เหลือหัวชั้นเดียว) เฉพาะบทที่จัดหน้าเสริมได้ และไม่มีแถบ Offline */
+    /* v48.84: iPad แนวนอน — ปุ่มกลับย้ายไปซ้อนในแถบน้ำเงินของบทเรียน (เหลือหัวชั้นเดียว) เฉพาะบทที่จัดหน้าเสริมได้ (v48.85: มีแถบ Offline ก็ใช้แบบเดียวกัน แค่เลื่อนทั้งหน้าลงใต้แถบ) */
     @media (min-width:1000px) and (orientation:landscape){
-      body:not(.isOffline) #page-learn_view.active:has(#learnFrame[data-fit]){ position:relative; }
-      body:not(.isOffline) #page-learn_view:has(#learnFrame[data-fit]) .learnViewBar{ position:absolute; left:10px; top:10px; z-index:1; padding:0; border:0; background:none; }
-      body:not(.isOffline) #page-learn_view:has(#learnFrame[data-fit]) .learnViewBar .t{ display:none; }
-      body:not(.isOffline) #page-learn_view:has(#learnFrame[data-fit]) .reward-back-btn{ min-height:44px; padding:0 14px 0 6px; border-radius:99px; background:#134a94; color:#fff; }
+      #page-learn_view.active:has(#learnFrame[data-fit]){ position:relative; }
+      body.isOffline #page-learn_view.active:has(#learnFrame[data-fit]){ padding-top:36px; }
+      body #page-learn_view:has(#learnFrame[data-fit]) .learnViewBar{ position:absolute; left:10px; top:10px; z-index:1; padding:0; border:0; background:none; }
+      body.isOffline #page-learn_view:has(#learnFrame[data-fit]) .learnViewBar{ top:46px; }
+      #page-learn_view:has(#learnFrame[data-fit]) .learnViewBar .t{ display:none; }
+      #page-learn_view:has(#learnFrame[data-fit]) .reward-back-btn{ min-height:44px; padding:0 14px 0 6px; border-radius:99px; background:#134a94; color:#fff; }
     }
     /* "Elevated Trophy Road" — แถบสีบนการ์ดแต่ละ section ไม่ scope เฉพาะ #page-rewards
        อีกต่อไป เพราะ renderRewardsFor ถูกเรียกซ้ำจากหน้า admin (#page-admin_rewards)
@@ -1665,7 +1667,7 @@
           <button class="iPadBtn iPadBtnGhost" onclick="numpadBack()">⌫</button>
         </div>
       </div>
-      <div style="text-align:right;margin-top:10px;font-size:11px;color:#6E6E73;opacity:0.5;">v48.84</div>
+      <div style="text-align:right;margin-top:10px;font-size:11px;color:#6E6E73;opacity:0.5;">v48.85</div>
     </div>
   </div>
 </div>
@@ -12483,6 +12485,7 @@ body:has([data-tab=moon][aria-pressed=true]) .lab,body:has([data-tab=tide][aria-
 .main:not(.wide,.stack){grid-template-columns:min(60%,max(420px,(100vh - 246px)*1.168)) minmax(0,1fr)}
 .main.stack{grid-template-columns:minmax(0,38fr) minmax(0,62fr)}.main.stack #left,.main.stack #panel,.main.stack #board{max-width:none}
 .main.wide #panel{max-width:none}.main.wide .opts:has(.pic){grid-template-columns:repeat(4,minmax(0,1fr))}
+#panel .opts:has(.tile:nth-child(21)) .tile{width:54px;height:50px}
 #board.enter,#wrap>#board{--h:clamp(46px,(100vh - 560px)/4,70px)}
 }</style>`;
 function _learnDoc(html, saved) {
@@ -18804,7 +18807,7 @@ function initEntranceCompare(params) {
 </style>
 <script>
 (function(){
-  const CURRENT_VERSION = 'v48.84';
+  const CURRENT_VERSION = 'v48.85';
   const CHECK_INTERVAL = 5 * 60 * 1000; // check every 5 minutes
   let _prompted = false;
   // v48.44: PWA ติดตั้งจากไอคอนโฮมสกรีน (manifest start_url ตายตัว "/Quiz-app/") —
