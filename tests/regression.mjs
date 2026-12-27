@@ -7069,7 +7069,7 @@ currentSection = 'liveQA';
 // ─────────────────────────────────────────────────────────────────
 currentSection = 'learn';
 {
-  const LEARN_FILE = 'index.html';
+  const LEARN_FILE = 'index_preview.html';
   const NSL = '127_0_0_1_';
   const FAKE = new URL('./fake-firestore.js', import.meta.url).pathname;
   const errs = [];
@@ -7167,6 +7167,91 @@ currentSection = 'learn';
     });
     check(`learn: แถบ Offline ขึ้นกลางบท → ไม่ทับปุ่มกลับ กรอบยังไม่ล้นจอ (จอ ${w})`, o.hit && o.bTop >= o.nBot && o.fBot <= o.ih + 1, JSON.stringify(o));
     await ctx.close();
+  }
+  // v48.104p: iPad แนวนอน — ภาพหลัก + ปุ่มควบคุม + คำอธิบาย อยู่ในจอเดียวทุกแท็บ
+  const goTab = (f, i) => f.evaluate(async (i) => { document.querySelectorAll('#xbar button,#tabs button')[i].click(); await new Promise(r => setTimeout(r, 200)); }, i);
+  await Promise.all([[1180, 788], [1080, 778], [1366, 992]].map(async ([w, h]) => {
+    const { ctx, page } = await open('student', 'ณนนท์', { width: w, height: h });
+    await page.evaluate(() => { FirebaseSync.ready = () => true; _updateOfflineBanner(); });
+    const bad = []; let labs = 0;
+    for (const id of IDS) {
+      const f = await openLesson(page, id);
+      const n = await f.evaluate(() => document.querySelectorAll('#xbar button,#tabs button').length);
+      for (let i = 0; i < n; i++) {
+        await goTab(f, i);
+        const r = await f.evaluate(() => {
+          const vis = (q) => [...document.querySelectorAll(q)].filter(e => e.getClientRects().length);
+          const must = vis('#c1,#tank,#cv2,#cv3,#dg,#ds,.lab .ctls,.lab .ctl,.lab .chips,#inf,#res,#board,#tools,#under,#xi,.xt.tap,.xin>.two,#wti,.opts');
+          return { t: document.querySelector('[aria-pressed=true]').textContent, lab: vis('.lab').length, over: document.documentElement.scrollWidth - innerWidth,
+            low: must.filter(e => e.getBoundingClientRect().bottom > innerHeight + 1).map(e => (e.id || e.className) + ' ' + Math.round(e.getBoundingClientRect().bottom) + '/' + innerHeight),
+            skew: vis('#study canvas').filter(e => { const [a, b] = getComputedStyle(e).aspectRatio.split('/').map(Number); return b && Math.abs(e.clientWidth / e.clientHeight / (a / b) - 1) > 0.02; }).map(e => e.id) };
+        });
+        labs += r.lab;
+        if (r.over > 0 || r.low.length || r.skew.length) bad.push([id, r]);
+      }
+    }
+    check(`learn: iPad แนวนอน ${w}x${h} — ภาพ ปุ่มควบคุม คำอธิบาย อยู่ในจอเดียวทุกแท็บ ไม่ล้น ภาพไม่บิด`, labs >= 10 && bad.length === 0, JSON.stringify([labs, bad]));
+    await ctx.close();
+  }));
+  {
+    // จุดแตะตรงกับภาพ: ลากดวงจันทร์ที่ตำแหน่งสัดส่วนเดียวกัน ในหน้าจัดใหม่ (แนวนอน) กับหน้าเดิม (แนวตั้ง) ต้องได้ค่าเดียวกัน
+    const run = async (vp) => {
+      const { ctx, page } = await open('student', 'ณนนท์', vp);
+      const f = await openLesson(page, 'moon'); const cv = await f.$('#c1'); await cv.scrollIntoViewIfNeeded(); await page.waitForTimeout(300);
+      const out = [];
+      for (const [a, b] of [[0.42, 0.16], [0.13, 0.5], [0.42, 0.84]]) {
+        const g = await cv.boundingBox();
+        const start = out.length ? out[out.length - 1].at : null;
+        await page.mouse.move(g.x + (start ? start[0] : 0.66) * g.width, g.y + (start ? start[1] : 0.26) * g.height); await page.mouse.down();
+        await page.mouse.move(g.x + a * g.width, g.y + b * g.height, { steps: 6 }); await page.mouse.up();
+        await f.evaluate(() => new Promise(r => { let n = 45; const t = () => --n ? requestAnimationFrame(t) : r(); t(); })); // ภาพเลื่อนตามค่าแบบหน่วง — รอนับเฟรมให้นิ่งก่อนลากต่อ
+        out.push({ at: [a, b], d: await f.evaluate(() => +document.getElementById('s_d').value) });
+      }
+      await ctx.close(); return out.map(x => x.d);
+    };
+    const [land, port] = await Promise.all([run({ width: 1180, height: 788 }), run({ width: 820, height: 1180 })]);
+    check('learn: ลากดวงจันทร์ในหน้าจัดใหม่ ได้วันเดียวกับหน้าเดิม (จุดแตะไม่เพี้ยน)', new Set(land).size === 3 && JSON.stringify(land) === JSON.stringify(port), JSON.stringify([land, port]));
+  }
+  {
+    // ปุ่มกลับ: ซ้อนในแถบของบท (แนวนอน) กดได้ ไม่ทับแท็บ; หมุนจอ/Offline กลับไปแบบแถบบน โดยบทไม่เริ่มใหม่; โหลดไม่ได้ก็ยังเห็น
+    const { ctx, page } = await open('student', 'ณนนท์', { width: 1180, height: 788 });
+    await page.evaluate(() => { FirebaseSync.ready = () => true; _updateOfflineBanner(); });
+    let f = await openLesson(page, 'body'); await goTab(f, 2);
+    const st = async () => ({ ...(await page.evaluate(() => { const b = document.querySelector('#page-learn_view .reward-back-btn').getBoundingClientRect(), fr = document.getElementById('learnFrame').getBoundingClientRect(); const e = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return { right: b.right, bottom: b.bottom, top: b.top, fTop: Math.round(fr.top), hit: !!(e && e.closest('.reward-back-btn')), title: document.getElementById('learnViewTitle').offsetWidth > 0 }; })), ...(await f.evaluate(() => ({ tabL: document.querySelector('#xbar button').getBoundingClientRect().left, tab: document.querySelector('#xbar [aria-pressed=true]').textContent, cut: (() => { const a = document.querySelector('#xbar').getBoundingClientRect(); return Math.round(a.height); })() }))) });
+    const a = await st();
+    await page.setViewportSize({ width: 820, height: 1148 }); await page.waitForTimeout(300); const b = await st();
+    await page.setViewportSize({ width: 1180, height: 788 }); await page.waitForTimeout(300);
+    await page.evaluate(() => { FirebaseSync.ready = () => false; _updateOfflineBanner(); }); await page.waitForTimeout(100); const c = await st();
+    check('learn: iPad แนวนอน — หัวเหลือชั้นเดียว ปุ่มกลับอยู่ในแถบน้ำเงิน กดได้ ไม่ทับแท็บ', a.fTop <= 4 && a.hit && a.right <= a.tabL && a.bottom <= a.cut + 4 && !a.title, JSON.stringify(a));
+    check('learn: หมุนเป็นแนวตั้ง/แถบ Offline ขึ้น → กลับเป็นแถบบนเดิม กดกลับได้ บทอยู่แท็บเดิม', b.fTop > 40 && b.hit && b.title && b.tab === a.tab && c.fTop > 60 && c.top >= 37 && c.hit && c.tab === a.tab, JSON.stringify([b, c]));
+    await page.evaluate(() => { FirebaseSync.ready = () => true; _updateOfflineBanner(); navigate('learn'); });
+    await ctx.route('**/learn/body.html*', r => r.abort()); await page.evaluate(() => navigate('learn_view', { id: 'body' })); await page.waitForTimeout(300);
+    const off = await page.evaluate(() => { const r = document.querySelector('#page-learn_view .reward-back-btn').getBoundingClientRect(); return { hit: !!document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('.reward-back-btn'), title: document.getElementById('learnViewTitle').offsetWidth > 0, sh: getComputedStyle(document.getElementById('scratchPad')).boxShadow }; });
+    check('learn: โหลดบทไม่ได้ (แนวนอน) → แถบบนเดิม ปุ่มกลับกดได้; กระดาษทดที่ปิดอยู่ไม่ทิ้งเงาที่ขอบขวา', off.hit && off.title && off.sh === 'none', JSON.stringify(off));
+    await ctx.close();
+  }
+  {
+    // โจทย์: ตัวเลือกทุกข้ออยู่ในจอโดยไม่ต้องเลื่อน (ไล่กดทีละข้อ รวมข้อที่ตัวเลือกเป็นรูป/มีตาราง)
+    const QT = [['circuit', 'ทายก่อนดู'], ['cell', 'โจทย์แนวสอบ'], ['body', 'โจทย์แนวสอบ'], ['moon', 'โจทย์แนวสอบ'], ['float', 'โจทย์แนวสอบ']];
+    const res = await Promise.all(QT.map(async ([id, t]) => {
+      const { ctx, page } = await open('student', 'ณนนท์', { width: 1180, height: 788 });
+      await page.evaluate(() => { FirebaseSync.ready = () => true; _updateOfflineBanner(); });
+      const f = await openLesson(page, id); await f.click(`button:has-text("${t}")`); await page.waitForTimeout(150);
+      const r = await f.evaluate(async () => {
+        const seen = {}, wait = () => new Promise(r => setTimeout(r, 12)); let g = 0;
+        for (let k = 0; k < 110; k++) {
+          const cs = document.querySelectorAll('[data-c]'); if (cs.length && k % 14 === 0) { cs[1 + (g++ % (cs.length - 1))].click(); await wait(); }
+          const o = document.querySelector('.xo,.opts');
+          if (!o) { (document.querySelector('#xa,[data-a=again]') || document.querySelector('.btn')).click(); await wait(); continue; }
+          const q = document.querySelector('.qt,#panel h2').textContent, st = document.scrollingElement.scrollTop + (document.querySelector('#study')?.scrollTop || 0);
+          seen[q] = Math.max(seen[q] || 0, Math.round(o.getBoundingClientRect().bottom + st - innerHeight));
+          document.querySelector('.xo button,.opts button').click(); await wait(); document.querySelector('#xn,[data-a=next]').click(); await wait();
+        }
+        return { n: Object.keys(seen).length, low: Object.entries(seen).filter(x => x[1] > 0) };
+      });
+      await ctx.close(); return [id, r];
+    }));
+    check('learn: iPad แนวนอน — โจทย์ทุกบท เห็นตัวเลือกครบในจอไม่ต้องเลื่อน', res.every(([, r]) => r.n >= 15 && !r.low.length), JSON.stringify(res));
   }
   // v48.102p: ทุกบทเปิดได้จริง + จำความคืบหน้าในเครื่อง
   for (const vp of [{ width: 1180, height: 820 }, { width: 390, height: 844 }]) {
